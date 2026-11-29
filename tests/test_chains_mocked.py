@@ -1,0 +1,59 @@
+"""
+Integration tests for Orchestrator and Task Chains in Mock Mode.
+Allows complete verification without network calls or external API keys.
+"""
+
+import os
+import json
+import tempfile
+import pytest
+from src.chains.orchestrator import HackathonOrchestrator
+from src.models import HackathonSubmissionPackage
+
+
+def test_orchestrator_runs_all_tasks_mock() -> None:
+    """Verifies that orchestrator executes all 3 tasks and captures telemetry."""
+    orchestrator = HackathonOrchestrator(mock=True)
+    package = orchestrator.execute_all_tasks()
+
+    assert isinstance(package, HackathonSubmissionPackage)
+    assert package.overall_status == "ALL_TASKS_COMPLETED_SUCCESSFULLY"
+    assert package.task1_result is not None
+    assert package.task2_result is not None
+    assert package.task3_result is not None
+    assert len(package.telemetry) == 3
+
+    for item in package.telemetry:
+        assert item.status == "MOCKED"
+        assert item.execution_time_seconds >= 0.0
+
+
+def test_orchestrator_export_reports() -> None:
+    """Verifies that markdown and JSON reports are generated accurately."""
+    orchestrator = HackathonOrchestrator(mock=True)
+    package = orchestrator.execute_all_tasks()
+
+    with tempfile.TemporaryDirectory() as temp_dir:
+        orchestrator.export_reports(package, output_dir=temp_dir)
+
+        # Assert JSON exists and is valid
+        json_file = os.path.join(temp_dir, "submission_package.json")
+        assert os.path.exists(json_file)
+        with open(json_file, "r", encoding="utf-8") as f:
+            data = json.load(f)
+            assert data["overall_status"] == "ALL_TASKS_COMPLETED_SUCCESSFULLY"
+
+        # Assert Markdown reports exist and contain content
+        t1_file = os.path.join(temp_dir, "task1_ecommerce.md")
+        t2_file = os.path.join(temp_dir, "task2_medical.md")
+        t3_file = os.path.join(temp_dir, "task3_quantum.md")
+
+        assert os.path.exists(t1_file)
+        assert os.path.exists(t2_file)
+        assert os.path.exists(t3_file)
+
+        with open(t2_file, "r", encoding="utf-8") as f:
+            t2_content = f.read()
+            assert "Five Comprehensive Pros" in t2_content
+            assert "Five Comprehensive Cons" in t2_content
+            assert "Doctor-in-the-Loop" in t2_content
