@@ -4,28 +4,24 @@ Initializes ChatGoogleGenerativeAI instances with exponential backoff retry deco
 """
 
 import logging
-from typing import Any, Type, TypeVar
+from typing import Any, Optional
 from tenacity import (
     retry,
     stop_after_attempt,
     wait_exponential,
-    retry_if_exception_type,
     before_sleep_log,
 )
 from langchain_google_genai import ChatGoogleGenerativeAI
-from pydantic import BaseModel
 
 from src.config import settings
 from src.exceptions import ModelInferenceError, RateLimitExceededError
 
 logger = logging.getLogger(__name__)
 
-T = TypeVar("T", bound=BaseModel)
-
 
 def create_gemini_chat_model(
-    model_name: str = None,
-    temperature: float = None,
+    model_name: Optional[str] = None,
+    temperature: Optional[float] = None,
     streaming: bool = False,
 ) -> ChatGoogleGenerativeAI:
     """
@@ -35,7 +31,11 @@ def create_gemini_chat_model(
     selected_model = model_name or settings.gemini_model
     temp = settings.temperature if temperature is None else temperature
 
-    logger.debug("Initializing ChatGoogleGenerativeAI with model=%s, temp=%.2f", selected_model, temp)
+    logger.debug(
+        "Initializing ChatGoogleGenerativeAI with model=%s, temp=%.2f",
+        selected_model,
+        temp,
+    )
 
     return ChatGoogleGenerativeAI(
         model=selected_model,
@@ -69,7 +69,9 @@ def execute_with_retry(func: Any, *args: Any, **kwargs: Any) -> Any:
             err_msg = str(exc)
             if "429" in err_msg or "RESOURCE_EXHAUSTED" in err_msg:
                 logger.warning("Rate limit hit from Gemini API: %s", err_msg)
-                raise RateLimitExceededError(f"Gemini API rate limit exceeded: {err_msg}") from exc
+                raise RateLimitExceededError(
+                    f"Gemini API rate limit exceeded: {err_msg}"
+                ) from exc
             logger.error("Inference execution failure: %s", err_msg)
             raise ModelInferenceError(f"Model inference failed: {err_msg}") from exc
 

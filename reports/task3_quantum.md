@@ -19,6 +19,7 @@
 - **Technical Rationale**: High-criticality tasks represent the sweet spot for Quantum Supremacy and Fault-Tolerant Quantum Computing (FTQC). Problems involving physical quantum mechanical nature (e.g., electronic orbitals in molecular drug targets) scale exponentially on classical computers (2^N complexity), making exact classical simulation physically impossible. Quantum computers naturally map these physical Hamiltonians onto quantum registers, enabling revolutionary leaps in oncology therapeutics, ambient room-temperature superconductors, and post-quantum cryptanalysis via Shor's algorithm.
 - **Representative Examples**: Molecular quantum chemistry for enzymatic catalysts and oncology drug design, Shor's algorithm for discrete logarithm factorization and cryptanalytic validation, Complex climate model simulations and battery chemical electrolyte discovery
 
+
 ---
 
 ## 2. Five Technical Comparison Points: AI vs Quantum Computing
@@ -46,6 +47,7 @@
 - **AI Perspective**: AI errors manifest as hallucinations, linguistic confabulations, distribution drift, and adversarial prompt vulnerability. Verifying outputs is fundamentally probabilistic and empirical, often requiring human review or secondary validator models.
 - **Quantum Computing Perspective**: Quantum errors stem from physical environmental noise, cosmic rays, and gate infidelity causing qubit decoherence. Outputs are obtained by collapsing quantum wavefunctions across multiple measurement 'shots'. Fault tolerance is achieved mathematically via topological quantum error-correcting codes (e.g. Surface Codes), making results mathematically verifiable.
 - **Key Takeaway**: *AI suffers from cognitive/semantic hallucinations; Quantum Computing battles physical decoherence solvable via surface error correction.*
+
 
 ---
 

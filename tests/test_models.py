@@ -8,7 +8,6 @@ from src.models import (
     Task1EcommerceOutput,
     Task2MedicalOutput,
     Task3QuantumOutput,
-    EcommerceTaskSpec,
     RiskFactor,
     MitigationAction,
     CriticalityAssessment,

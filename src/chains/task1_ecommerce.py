@@ -5,9 +5,11 @@ systemic risks (pricing crashes, fraud, bias), and technical mitigation framewor
 """
 
 import logging
-from typing import Optional
+from typing import Optional, Any
 from langchain_core.prompts import ChatPromptTemplate
 from langchain_core.runnables import Runnable
+from langchain_core.language_models import BaseChatModel
+from langchain_core.callbacks import BaseCallbackHandler
 
 from src.models import (
     Task1EcommerceOutput,
@@ -17,6 +19,7 @@ from src.models import (
 )
 from src.chains.llm_factory import create_gemini_chat_model, execute_with_retry
 from src.security import default_guardrail
+from src.external_services import execute_multimodal_ecommerce_suite
 
 logger = logging.getLogger(__name__)
 
@@ -41,7 +44,7 @@ Provide a definitive feasibility verdict, at least 3 concrete automated tasks, a
 """
 
 
-def build_task1_chain(llm: Optional[Runnable] = None) -> Runnable:
+def build_task1_chain(llm: Optional[BaseChatModel] = None) -> Runnable:
     """
     Constructs the LangChain LCEL pipeline for Task 1 using structured outputs.
     """
@@ -58,9 +61,12 @@ def build_task1_chain(llm: Optional[Runnable] = None) -> Runnable:
 def run_task1_automation(
     custom_query: Optional[str] = None,
     mock: bool = False,
+    callback: Optional[BaseCallbackHandler] = None,
+    include_multimodal_governance: bool = True,
 ) -> Task1EcommerceOutput:
     """
     Executes the Task 1 automation pipeline with security guardrails and retry resilience.
+    Directly incorporates external service TOS compliance governance (Google Vision & DALL-E).
     """
     default_query = (
         "Is it possible to automate medium criticality tasks like ecommerce related tasks using AI? "
@@ -69,12 +75,29 @@ def run_task1_automation(
     raw_query = custom_query or default_query
     secured_query = default_guardrail.validate_and_secure(raw_query)
 
+    multimodal_summary = None
+    if include_multimodal_governance:
+        multimodal_res = execute_multimodal_ecommerce_suite(mock=mock)
+        multimodal_summary = multimodal_res.get("governance_summary")
+
     if mock:
-        return get_task1_mock_output()
+        mock_output = get_task1_mock_output()
+        if multimodal_summary:
+            mock_output.multimodal_governance = multimodal_summary
+        return mock_output
 
     logger.info("Executing Task 1 E-Commerce Automation Chain...")
     chain = build_task1_chain()
-    result = execute_with_retry(chain.invoke, {"user_query": secured_query})
+    invoke_kwargs: dict[str, Any] = {"user_query": secured_query}
+    config = {"callbacks": [callback]} if callback else None
+    if config:
+        result: Task1EcommerceOutput = execute_with_retry(chain.invoke, invoke_kwargs, config=config)
+    else:
+        result = execute_with_retry(chain.invoke, invoke_kwargs)
+
+    if multimodal_summary:
+        result.multimodal_governance = multimodal_summary
+
     return result
 
 
@@ -107,22 +130,26 @@ def get_task1_mock_output() -> Task1EcommerceOutput:
                 task_name="Automated Dispute Resolution & Refund Authorization",
                 criticality="Medium",
                 automation_mechanism=(
-                    "Multimodal AI evaluates customer return claims, inspects return photos, "
+                    "Multimodal AI evaluates customer return claims, inspects return photos via "
+                    "Google Cloud Vision API with pre-flight PII/HIPAA data scrubbing and AUP checks, "
                     "cross-references buyer history, and auto-issues refunds under $100."
                 ),
                 operational_benefit=(
-                    "Reduces customer support ticket resolution time from 48 hours to under 30 seconds."
+                    "Reduces customer support ticket resolution time from 48 hours to under 30 seconds "
+                    "while ensuring full Terms of Service compliance and privacy preservation."
                 ),
             ),
             EcommerceTaskSpec(
-                task_name="Automated Catalog Enrichment & Product Categorization",
+                task_name="Automated Catalog Enrichment & Generative Visuals",
                 criticality="Medium",
                 automation_mechanism=(
-                    "LLMs extract technical attributes, generate SEO titles, and categorize vendor feeds "
-                    "into unified taxonomies."
+                    "LLMs extract technical attributes and categorize vendor feeds into taxonomies, "
+                    "while OpenAI DALL-E synthesizes studio-grade product visuals under strict "
+                    "Content Policy guardrails and mandatory AI provenance attribution."
                 ),
                 operational_benefit=(
-                    "Scales onboarding from hundreds of SKUs per week to tens of thousands per day."
+                    "Scales SKU onboarding 100x while preventing deceptive synthetic media and "
+                    "guaranteeing full OpenAI Terms of Service adherence."
                 ),
             ),
             EcommerceTaskSpec(
@@ -174,6 +201,16 @@ def get_task1_mock_output() -> Task1EcommerceOutput:
                     "leading to product liability lawsuits and deceptive advertising penalties."
                 ),
             ),
+            RiskFactor(
+                risk_title="External Vision & Generative API Terms of Service (TOS) Violations",
+                severity="High",
+                likelihood="Medium",
+                impact_description=(
+                    "Submitting customer return photos containing unscrubbed PII (credit cards, shipping addresses, PHI) "
+                    "violates privacy laws and Google Cloud Vision AUP. Unchecked DALL-E prompts risk violating OpenAI "
+                    "content policies and missing mandatory AI attribution disclaimers."
+                ),
+            ),
         ],
         is_risk_mitigable=True,
         mitigation_framework=[
@@ -213,12 +250,23 @@ def get_task1_mock_output() -> Task1EcommerceOutput:
                 ),
                 governance_role="Compliance and Legal Team",
             ),
+            MitigationAction(
+                strategy_title="External Service TOS Governance & Pre-Flight Privacy Scrubbing",
+                target_risk="External Vision & Generative API Terms of Service (TOS) Violations",
+                technical_implementation=(
+                    "Pre-flight compliance engine enforces Google Cloud AUP biometric ban, strips GPS/EXIF metadata, "
+                    "and redacts PII/PHI prior to Vision API transmission. DALL-E integrations enforce OpenAI Content "
+                    "Policies and automatically inject C2PA provenance and mandatory AI attribution notices."
+                ),
+                governance_role="Data Privacy Officer (DPO) and External Vendor Compliance Team",
+            ),
         ],
         executive_summary=(
             "Automating medium-criticality e-commerce tasks using AI is highly feasible and economically advantageous. "
             "However, deploying autonomous agents without safeguards introduces critical vulnerabilities such as pricing "
-            "flash crashes, prompt injection fraud, and regulatory hallucinations. These risks are fully mitigable by "
-            "implementing a defense-in-depth architecture combining deterministic numerical bounds, dual-model input guardrails, "
-            "tiered Human-in-the-Loop escalation, and continuous telemetry."
+            "flash crashes, prompt injection fraud, regulatory hallucinations, and external service TOS violations. "
+            "These risks are fully mitigable by implementing a defense-in-depth architecture combining deterministic numerical "
+            "bounds, dual-model input guardrails, tiered Human-in-the-Loop escalation, external service TOS governance "
+            "(PII scrubbing, AUP enforcement, and AI attribution watermarking), and continuous high-performance telemetry."
         ),
     )

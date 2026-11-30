@@ -39,11 +39,11 @@ While AI systems demonstrate remarkable diagnostic proficiency in controlled ben
 ### 4. Patient Privacy Breach & HIPAA/GDPR Violations (Severity: `High`)
 - Protected Health Information (PHI) leaked into training corpuses or external API endpoints during unencrypted inference, incurring millions in regulatory fines and violating medical confidentiality.
 
+
 ---
 
 ## 5. Risk Mitigation Framework (Patient Safety & Compliance)
 - **Are Clinical Risks Mitigable?**: `YES`
-
 ### 1. Mandatory Doctor-in-the-Loop (DITL) Attestation Protocol
 - **Target Risk**: Iatrogenic Harm via Lethal Drug Dosing Hallucination
 - **Implementation**: AI is strictly prohibited from executing orders autonomously. System generates 'suggestions only', requiring positive multi-factor digital signature from a licensed physician before entry into the EHR.
@@ -63,6 +63,7 @@ While AI systems demonstrate remarkable diagnostic proficiency in controlled ben
 - **Target Risk**: Physician Automation Bias & Subtle Edge Cases
 - **Implementation**: Deploy conformal prediction and epistemic uncertainty quantification. If model certainty drops below 99.0% on life-critical classifications, the system automatically abstains and flags for urgent human consult.
 - **Governance**: AI Engineering Safety Team
+
 
 ---
 

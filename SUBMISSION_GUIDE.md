@@ -39,7 +39,7 @@
 6. Link and push to GitHub:
    ```powershell
    git branch -M main
-   git remote add origin https://github.com/<YOUR_GITHUB_USERNAME>/prompt-automation-challenge.git
+   git remote add origin https://github.com/ISHAN-SAMBATHULA/prompt-automation-challenge.git
    git push -u origin main
    ```
 
@@ -61,7 +61,7 @@ On the hackathon submission page, fill in the following details:
 
 | Form Field | Exact Value to Enter |
 | :--- | :--- |
-| **GitHub URL** | `https://github.com/<YOUR_GITHUB_USERNAME>/prompt-automation-challenge` |
+| **GitHub URL** | `https://github.com/ISHAN-SAMBATHULA/prompt-automation-challenge` |
 | **Branch Name** | `main` |
 | **YouTube Demo URL** | *(Optional)* URL of your 1-2 minute unlisted screen recording showing `python main.py --all` (Script provided in `README.md`) |
 | **Team member emails** | Your college email (e.g., `yourname.rollno@anits.edu.in`), comma-separated if in a team |

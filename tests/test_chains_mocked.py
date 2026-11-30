@@ -6,7 +6,6 @@ Allows complete verification without network calls or external API keys.
 import os
 import json
 import tempfile
-import pytest
 from src.chains.orchestrator import HackathonOrchestrator
 from src.models import HackathonSubmissionPackage
 
@@ -57,3 +56,34 @@ def test_orchestrator_export_reports() -> None:
             assert "Five Comprehensive Pros" in t2_content
             assert "Five Comprehensive Cons" in t2_content
             assert "Doctor-in-the-Loop" in t2_content
+
+
+def test_individual_task_executions() -> None:
+    """Verifies that individual task execution methods execute smoothly."""
+    orchestrator = HackathonOrchestrator(mock=True)
+
+    t1 = orchestrator.execute_task1()
+    assert t1.task_id == "Task-1"
+    assert t1.is_automation_possible is True
+    assert t1.multimodal_governance is not None
+
+    t2 = orchestrator.execute_task2()
+    assert t2.task_id == "Task-2"
+    assert len(t2.pros) == 5
+    assert len(t2.cons) == 5
+
+    t3 = orchestrator.execute_task3()
+    assert t3.task_id == "Task-3"
+    assert len(t3.ai_vs_quantum_comparison) == 5
+
+
+def test_root_entrypoint_scripts() -> None:
+    """Verifies that root entrypoint scripts (task1.py, task2.py, task3.py) execute cleanly."""
+    import task1
+    import task2
+    import task3
+
+    assert task1.main() == 0
+    assert task2.main() == 0
+    assert task3.main() == 0
+

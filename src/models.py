@@ -92,6 +92,10 @@ class Task1EcommerceOutput(BaseModel):
         min_length=3,
         description="Concrete technical guardrails, bounding algorithms, and human-in-the-loop triggers"
     )
+    multimodal_governance: Optional[Dict[str, Any]] = Field(
+        default=None,
+        description="External service governance (Google Cloud Vision & DALL-E) execution records"
+    )
     executive_summary: str = Field(
         ...,
         description="Concise synthesis addressing the core question directly"
@@ -205,11 +209,38 @@ class Task3QuantumOutput(BaseModel):
 
 
 # ==============================================================================
-# TELEMETRY & EXECUTION RESULT
+# TELEMETRY & COMPLIANCE DATA MODELS
 # ==============================================================================
 
+class ComplianceAuditRecord(BaseModel):
+    """Audit record for external service governance and terms-of-service compliance."""
+    service_name: Literal["Google Cloud Vision API", "OpenAI DALL-E", "Google Gemini"]
+    action: str
+    status: Literal["COMPLIANT", "VIOLATION_BLOCKED", "RATE_LIMITED", "SCRUBBED"]
+    pii_redacted_count: int = 0
+    aup_check_passed: bool = True
+    terms_version: str = "2024-v1"
+    request_hash: str
+    details: Dict[str, Any] = Field(default_factory=dict)
+    timestamp_iso: str
+
+
+class ExternalServiceCallRecord(BaseModel):
+    """Record of an external API call with compliance metrics."""
+    service: str
+    endpoint: str
+    latency_ms: float
+    status_code: int = 200
+    is_mock: bool = False
+    compliance_passed: bool = True
+    attribution_verified: bool = True
+
+
 class ExecutionTelemetry(BaseModel):
-    """Runtime performance, token usage, and latency tracking."""
+    """
+    High-performance runtime telemetry, token usage, nanosecond-precision latency,
+    memory profiling, and granular stage breakdowns.
+    """
     task_name: str
     execution_time_seconds: float
     model_name: str
@@ -219,13 +250,26 @@ class ExecutionTelemetry(BaseModel):
     status: Literal["SUCCESS", "FAILED", "MOCKED"] = "SUCCESS"
     error_message: Optional[str] = None
 
+    # Enhanced performance & profiling metrics
+    execution_time_ms: float = 0.0
+    cpu_time_ms: Optional[float] = None
+    memory_peak_mb: Optional[float] = None
+    tokens_per_second: Optional[float] = None
+    ttft_ms: Optional[float] = None
+    stage_latencies_ms: Dict[str, float] = Field(default_factory=dict)
+    timestamp_iso: Optional[str] = None
+    metadata: Dict[str, Any] = Field(default_factory=dict)
+    external_service_calls: List[ExternalServiceCallRecord] = Field(default_factory=list)
+
 
 class HackathonSubmissionPackage(BaseModel):
-    """Full bundle containing outputs for all three tasks and performance telemetry."""
+    """Full bundle containing outputs for all three tasks, telemetry, and compliance."""
     hackathon_name: str = "Prompt Automation Challenge"
     institution: str = "ANITS"
     task1_result: Optional[Task1EcommerceOutput] = None
     task2_result: Optional[Task2MedicalOutput] = None
     task3_result: Optional[Task3QuantumOutput] = None
     telemetry: List[ExecutionTelemetry] = Field(default_factory=list)
+    compliance_summary: Optional[Dict[str, Any]] = None
+    total_execution_time_ms: float = 0.0
     overall_status: str = "COMPLETE"

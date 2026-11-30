@@ -5,12 +5,13 @@ Integrates rich console output with secure formatting.
 
 import sys
 import logging
+from typing import Optional, List
 from src.config import settings
 
 try:
     from rich.logging import RichHandler
     from rich.console import Console
-    console = Console()
+    console: Optional[Console] = Console()
     HAS_RICH = True
 except ImportError:
     console = None
@@ -21,8 +22,8 @@ def setup_logging() -> None:
     """Configures root logger with clean formatting and level from settings."""
     log_level = getattr(logging, settings.log_level.upper(), logging.INFO)
 
-    handlers = []
-    if HAS_RICH and settings.enable_rich_console:
+    handlers: List[logging.Handler] = []
+    if HAS_RICH and settings.enable_rich_console and console is not None:
         handlers.append(
             RichHandler(
                 console=console,

@@ -8,7 +8,7 @@ Enforces defense-in-depth:
 
 import re
 import logging
-from typing import Tuple, List, Optional
+from typing import Tuple, List
 from src.exceptions import SecurityViolationError
 
 logger = logging.getLogger(__name__)

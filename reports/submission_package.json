@@ -15,14 +15,14 @@
       {
         "task_name": "Automated Dispute Resolution & Refund Authorization",
         "criticality": "Medium",
-        "automation_mechanism": "Multimodal AI evaluates customer return claims, inspects return photos, cross-references buyer history, and auto-issues refunds under $100.",
-        "operational_benefit": "Reduces customer support ticket resolution time from 48 hours to under 30 seconds."
+        "automation_mechanism": "Multimodal AI evaluates customer return claims, inspects return photos via Google Cloud Vision API with pre-flight PII/HIPAA data scrubbing and AUP checks, cross-references buyer history, and auto-issues refunds under $100.",
+        "operational_benefit": "Reduces customer support ticket resolution time from 48 hours to under 30 seconds while ensuring full Terms of Service compliance and privacy preservation."
       },
       {
-        "task_name": "Automated Catalog Enrichment & Product Categorization",
+        "task_name": "Automated Catalog Enrichment & Generative Visuals",
         "criticality": "Medium",
-        "automation_mechanism": "LLMs extract technical attributes, generate SEO titles, and categorize vendor feeds into unified taxonomies.",
-        "operational_benefit": "Scales onboarding from hundreds of SKUs per week to tens of thousands per day."
+        "automation_mechanism": "LLMs extract technical attributes and categorize vendor feeds into taxonomies, while OpenAI DALL-E synthesizes studio-grade product visuals under strict Content Policy guardrails and mandatory AI provenance attribution.",
+        "operational_benefit": "Scales SKU onboarding 100x while preventing deceptive synthetic media and guaranteeing full OpenAI Terms of Service adherence."
       },
       {
         "task_name": "Contextual Fraud & Account Takeover Scoring",
@@ -55,6 +55,12 @@
         "severity": "Medium",
         "likelihood": "High",
         "impact_description": "Generative catalog tools may fabricate claims (e.g. 'FDA approved' or '100% organic cotton') leading to product liability lawsuits and deceptive advertising penalties."
+      },
+      {
+        "risk_title": "External Vision & Generative API Terms of Service (TOS) Violations",
+        "severity": "High",
+        "likelihood": "Medium",
+        "impact_description": "Submitting customer return photos containing unscrubbed PII (credit cards, shipping addresses, PHI) violates privacy laws and Google Cloud Vision AUP. Unchecked DALL-E prompts risk violating OpenAI content policies and missing mandatory AI attribution disclaimers."
       }
     ],
     "is_risk_mitigable": true,
@@ -82,9 +88,28 @@
         "target_risk": "Hallucinated Specifications and Regulatory Non-Compliance",
         "technical_implementation": "LLM catalog generators are strictly constrained to ground their text in verified manufacturer spec sheets with source citation. Uncited claims are rejected by automated linting.",
         "governance_role": "Compliance and Legal Team"
+      },
+      {
+        "strategy_title": "External Service TOS Governance & Pre-Flight Privacy Scrubbing",
+        "target_risk": "External Vision & Generative API Terms of Service (TOS) Violations",
+        "technical_implementation": "Pre-flight compliance engine enforces Google Cloud AUP biometric ban, strips GPS/EXIF metadata, and redacts PII/PHI prior to Vision API transmission. DALL-E integrations enforce OpenAI Content Policies and automatically inject C2PA provenance and mandatory AI attribution notices.",
+        "governance_role": "Data Privacy Officer (DPO) and External Vendor Compliance Team"
       }
     ],
-    "executive_summary": "Automating medium-criticality e-commerce tasks using AI is highly feasible and economically advantageous. However, deploying autonomous agents without safeguards introduces critical vulnerabilities such as pricing flash crashes, prompt injection fraud, and regulatory hallucinations. These risks are fully mitigable by implementing a defense-in-depth architecture combining deterministic numerical bounds, dual-model input guardrails, tiered Human-in-the-Loop escalation, and continuous telemetry."
+    "multimodal_governance": {
+      "total_external_service_calls": 2,
+      "google_vision_calls": 1,
+      "dalle_generation_calls": 1,
+      "pii_redactions_enforced": 5,
+      "overall_aup_compliance": "100% COMPLIANT",
+      "terms_of_service_policies": [
+        "Google Cloud Platform Acceptable Use Policy (Biometrics & Privacy)",
+        "OpenAI Usage Policies & Content Safety Guardrails",
+        "Mandatory AI Synthetic Media Attribution Disclosure"
+      ],
+      "audit_records_count": 2
+    },
+    "executive_summary": "Automating medium-criticality e-commerce tasks using AI is highly feasible and economically advantageous. However, deploying autonomous agents without safeguards introduces critical vulnerabilities such as pricing flash crashes, prompt injection fraud, regulatory hallucinations, and external service TOS violations. These risks are fully mitigable by implementing a defense-in-depth architecture combining deterministic numerical bounds, dual-model input guardrails, tiered Human-in-the-Loop escalation, external service TOS governance (PII scrubbing, AUP enforcement, and AI attribution watermarking), and continuous high-performance telemetry."
   },
   "task2_result": {
     "task_id": "Task-2",
@@ -236,22 +261,112 @@
   "telemetry": [
     {
       "task_name": "Task 1: E-Commerce Automation",
-      "execution_time_seconds": 0.045,
-      "model_name": "gemini-1.5-flash",
-      "status": "SUCCESS"
+      "execution_time_seconds": 0.0594,
+      "model_name": "mocked-gemini",
+      "total_tokens": 1341,
+      "prompt_tokens": 288,
+      "completion_tokens": 1053,
+      "status": "MOCKED",
+      "error_message": null,
+      "execution_time_ms": 59.406,
+      "cpu_time_ms": 62.5,
+      "memory_peak_mb": 0.093,
+      "tokens_per_second": 22575.76,
+      "ttft_ms": null,
+      "stage_latencies_ms": {
+        "security_validation": 1.754,
+        "prompt_formatting": 2.844,
+        "compliance_verification": 37.938,
+        "model_invocation": 0.522,
+        "output_parsing": 0.075
+      },
+      "timestamp_iso": "2026-11-30T17:18:57.537470+00:00",
+      "metadata": {},
+      "external_service_calls": [
+        {
+          "service": "Google Cloud Vision API",
+          "endpoint": "images:annotate",
+          "latency_ms": 17.9,
+          "status_code": 200,
+          "is_mock": true,
+          "compliance_passed": true,
+          "attribution_verified": true
+        },
+        {
+          "service": "OpenAI DALL-E",
+          "endpoint": "images/generations",
+          "latency_ms": 19.508,
+          "status_code": 200,
+          "is_mock": true,
+          "compliance_passed": true,
+          "attribution_verified": true
+        }
+      ]
     },
     {
       "task_name": "Task 2: Medical Domain Automation",
-      "execution_time_seconds": 0.052,
-      "model_name": "gemini-1.5-flash",
-      "status": "SUCCESS"
+      "execution_time_seconds": 0.0359,
+      "model_name": "mocked-gemini",
+      "total_tokens": 1398,
+      "prompt_tokens": 370,
+      "completion_tokens": 1028,
+      "status": "MOCKED",
+      "error_message": null,
+      "execution_time_ms": 35.854,
+      "cpu_time_ms": 31.25,
+      "memory_peak_mb": 0.067,
+      "tokens_per_second": 38941.5,
+      "ttft_ms": null,
+      "stage_latencies_ms": {
+        "security_validation": 0.114,
+        "prompt_formatting": 1.509,
+        "compliance_verification": 0.007,
+        "model_invocation": 0.296,
+        "output_parsing": 0.062
+      },
+      "timestamp_iso": "2026-11-30T17:18:57.577402+00:00",
+      "metadata": {},
+      "external_service_calls": []
     },
     {
       "task_name": "Task 3: Quantum Computing vs AI",
-      "execution_time_seconds": 0.048,
-      "model_name": "gemini-1.5-flash",
-      "status": "SUCCESS"
+      "execution_time_seconds": 0.0628,
+      "model_name": "mocked-gemini",
+      "total_tokens": 1594,
+      "prompt_tokens": 426,
+      "completion_tokens": 1168,
+      "status": "MOCKED",
+      "error_message": null,
+      "execution_time_ms": 62.818,
+      "cpu_time_ms": 62.5,
+      "memory_peak_mb": 0.079,
+      "tokens_per_second": 25382.17,
+      "ttft_ms": null,
+      "stage_latencies_ms": {
+        "security_validation": 0.242,
+        "prompt_formatting": 2.071,
+        "compliance_verification": 0.009,
+        "model_invocation": 0.548,
+        "output_parsing": 0.134
+      },
+      "timestamp_iso": "2026-11-30T17:18:57.641183+00:00",
+      "metadata": {},
+      "external_service_calls": []
     }
   ],
+  "compliance_summary": {
+    "total_external_service_calls": 2,
+    "google_vision_calls": 1,
+    "dalle_generation_calls": 1,
+    "pii_redactions_enforced": 5,
+    "overall_aup_compliance": "100% COMPLIANT",
+    "terms_of_service_policies": [
+      "Google Cloud Platform Acceptable Use Policy (Biometrics & Privacy)",
+      "OpenAI Usage Policies & Content Safety Guardrails",
+      "Mandatory AI Synthetic Media Attribution Disclosure"
+    ],
+    "audit_records_count": 2
+  },
+  "total_execution_time_ms": 158.923,
   "overall_status": "ALL_TASKS_COMPLETED_SUCCESSFULLY"
 }

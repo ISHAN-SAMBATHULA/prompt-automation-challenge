@@ -46,6 +46,16 @@ class RateLimitExceededError(ModelInferenceError):
     pass
 
 
+class ComplianceViolationError(PromptAutomationError):
+    """Raised when an external service invocation violates Terms of Service or policies."""
+    pass
+
+
+class AupViolationError(ComplianceViolationError):
+    """Raised when Google Cloud AUP or OpenAI Content Policy is violated."""
+    pass
+
+
 class StructuredParsingError(PromptAutomationError):
     """Raised when the LLM response cannot be parsed or validated against the Pydantic schema."""
     pass

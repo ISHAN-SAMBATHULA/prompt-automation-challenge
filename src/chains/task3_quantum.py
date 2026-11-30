@@ -5,9 +5,11 @@ Quantum Computing, and provides exactly 5 rigorous comparative points against AI
 """
 
 import logging
-from typing import Optional
+from typing import Optional, Any
 from langchain_core.prompts import ChatPromptTemplate
 from langchain_core.runnables import Runnable
+from langchain_core.callbacks import BaseCallbackHandler
+from langchain_core.language_models import BaseChatModel
 
 from src.models import (
     Task3QuantumOutput,
@@ -53,7 +55,7 @@ Provide:
 """
 
 
-def build_task3_chain(llm: Optional[Runnable] = None) -> Runnable:
+def build_task3_chain(llm: Optional[BaseChatModel] = None) -> Runnable:
     """
     Constructs the LangChain LCEL pipeline for Task 3 using structured outputs.
     """
@@ -70,6 +72,7 @@ def build_task3_chain(llm: Optional[Runnable] = None) -> Runnable:
 def run_task3_automation(
     custom_query: Optional[str] = None,
     mock: bool = False,
+    callback: Optional[BaseCallbackHandler] = None,
 ) -> Task3QuantumOutput:
     """
     Executes the Task 3 quantum automation pipeline with security guardrails and retry resilience.
@@ -86,7 +89,12 @@ def run_task3_automation(
 
     logger.info("Executing Task 3 Quantum Computing Automation Chain...")
     chain = build_task3_chain()
-    result = execute_with_retry(chain.invoke, {"user_query": secured_query})
+    invoke_kwargs: dict[str, Any] = {"user_query": secured_query}
+    config = {"callbacks": [callback]} if callback else None
+    if config:
+        result: Task3QuantumOutput = execute_with_retry(chain.invoke, invoke_kwargs, config=config)
+    else:
+        result = execute_with_retry(chain.invoke, invoke_kwargs)
     return result
 
 
