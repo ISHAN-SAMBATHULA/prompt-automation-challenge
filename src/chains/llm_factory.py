@@ -6,7 +6,7 @@ selective exponential backoff retries (sync & async), and crystal-clear error cl
 
 import logging
 from typing import Any, Dict, Optional, Type, TypeVar
-from pydantic import BaseModel, ValidationError
+from pydantic import BaseModel, SecretStr, ValidationError
 from tenacity import (
     AsyncRetrying,
     retry,
@@ -57,11 +57,12 @@ def create_gemini_chat_model(
 
     return ChatGoogleGenerativeAI(
         model=selected_model,
-        google_api_key=api_key,
+        api_key=SecretStr(api_key),
         temperature=temp,
-        max_output_tokens=settings.max_output_tokens,
+        max_tokens=settings.max_output_tokens,
         top_p=settings.top_p,
-        timeout=settings.request_timeout_seconds,
+        request_timeout=settings.request_timeout_seconds,
+        retries=0,  # Retries are managed explicitly via selective tenacity backoff
         streaming=streaming,
     )
 

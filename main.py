@@ -12,7 +12,9 @@ from typing import Optional
 from src.utils.logger import setup_logging
 from src.chains.orchestrator import HackathonOrchestrator
 from src.config import settings
+from src.exceptions import PromptAutomationError
 from src.models import HackathonSubmissionPackage
+from src.security import default_guardrail
 
 try:
     from rich.console import Console
@@ -186,65 +188,75 @@ def main() -> int:
 
     orchestrator = HackathonOrchestrator(mock=is_mock)
 
-    if args.task == 1:
-        logger.info("Executing Task 1...")
-        t1_res = orchestrator.execute_task1(query=args.query)
-        if HAS_RICH and console:
-            console.print(Panel(f"[bold green]Task 1 Executive Summary:[/bold green]\n{t1_res.executive_summary}", border_style="green"))
-            console.print(f"[bold cyan]Feasibility:[/bold cyan] {t1_res.is_automation_possible}")
-            console.print(f"[bold cyan]Mitigable:[/bold cyan] {t1_res.is_risk_mitigable}")
-        else:
-            print("\nTask 1 Result:")
-            print(t1_res.executive_summary)
-
-    elif args.task == 2:
-        logger.info("Executing Task 2...")
-        t2_res = orchestrator.execute_task2(query=args.query)
-        if HAS_RICH and console:
-            console.print(Panel(f"[bold green]Task 2 Executive Summary:[/bold green]\n{t2_res.executive_summary}", border_style="green"))
-            console.print(f"[bold cyan]Technically Possible:[/bold cyan] {t2_res.is_possible}")
-            console.print(f"[bold cyan]Safe Standalone:[/bold cyan] {t2_res.is_safe_standalone}")
-            console.print(f"[bold yellow]Pros Count:[/bold yellow] {len(t2_res.pros)} | [bold red]Cons Count:[/bold red] {len(t2_res.cons)}")
-        else:
-            print("\nTask 2 Result:")
-            print(t2_res.executive_summary)
-
-    elif args.task == 3:
-        logger.info("Executing Task 3...")
-        t3_res = orchestrator.execute_task3(query=args.query)
-        if HAS_RICH and console:
-            console.print(Panel(f"[bold green]Task 3 Executive Summary:[/bold green]\n{t3_res.executive_summary}", border_style="green"))
-            console.print(f"[bold cyan]Comparison Points Count:[/bold cyan] {len(t3_res.ai_vs_quantum_comparison)}")
-        else:
-            print("\nTask 3 Result:")
-            print(t3_res.executive_summary)
-
-    else:
-        # Default behavior: run all tasks (sync or concurrent async)
-        if args.async_mode:
-            logger.info("Executing all 3 hackathon challenge tasks concurrently (async mode)...")
-            package = asyncio.run(orchestrator.aexecute_all_tasks())
-        elif args.concurrent:
-            logger.info("Executing all 3 hackathon challenge tasks concurrently (thread pool)...")
-            package = orchestrator.execute_all_tasks_concurrent()
-        else:
-            logger.info("Executing all 3 hackathon challenge tasks...")
-            package = orchestrator.execute_all_tasks()
-
-        display_telemetry_table(package)
-
-        if args.export:
-            orchestrator.export_reports(package, output_dir="reports")
+    try:
+        if args.task == 1:
+            logger.info("Executing Task 1...")
+            t1_res = orchestrator.execute_task1(query=args.query)
             if HAS_RICH and console:
-                console.print("\n[bold green]Reports generated successfully in reports/ directory:[/bold green]")
-                console.print("  - reports/task1_ecommerce.md")
-                console.print("  - reports/task2_medical.md")
-                console.print("  - reports/task3_quantum.md")
-                console.print("  - reports/submission_package.json")
+                console.print(Panel(f"[bold green]Task 1 Executive Summary:[/bold green]\n{t1_res.executive_summary}", border_style="green"))
+                console.print(f"[bold cyan]Feasibility:[/bold cyan] {t1_res.is_automation_possible}")
+                console.print(f"[bold cyan]Mitigable:[/bold cyan] {t1_res.is_risk_mitigable}")
             else:
-                print("\nReports successfully exported to reports/ directory.")
+                print("\nTask 1 Result:")
+                print(t1_res.executive_summary)
 
-    return 0
+        elif args.task == 2:
+            logger.info("Executing Task 2...")
+            t2_res = orchestrator.execute_task2(query=args.query)
+            if HAS_RICH and console:
+                console.print(Panel(f"[bold green]Task 2 Executive Summary:[/bold green]\n{t2_res.executive_summary}", border_style="green"))
+                console.print(f"[bold cyan]Technically Possible:[/bold cyan] {t2_res.is_possible}")
+                console.print(f"[bold cyan]Safe Standalone:[/bold cyan] {t2_res.is_safe_standalone}")
+                console.print(f"[bold yellow]Pros Count:[/bold yellow] {len(t2_res.pros)} | [bold red]Cons Count:[/bold red] {len(t2_res.cons)}")
+            else:
+                print("\nTask 2 Result:")
+                print(t2_res.executive_summary)
+
+        elif args.task == 3:
+            logger.info("Executing Task 3...")
+            t3_res = orchestrator.execute_task3(query=args.query)
+            if HAS_RICH and console:
+                console.print(Panel(f"[bold green]Task 3 Executive Summary:[/bold green]\n{t3_res.executive_summary}", border_style="green"))
+                console.print(f"[bold cyan]Comparison Points Count:[/bold cyan] {len(t3_res.ai_vs_quantum_comparison)}")
+            else:
+                print("\nTask 3 Result:")
+                print(t3_res.executive_summary)
+
+        else:
+            # Default behavior: run all tasks (sync or concurrent)
+            if args.async_mode:
+                logger.info("Executing all 3 hackathon challenge tasks concurrently (async mode)...")
+                package = asyncio.run(orchestrator.aexecute_all_tasks())
+            elif args.concurrent:
+                logger.info("Executing all 3 hackathon challenge tasks concurrently (thread pool)...")
+                package = orchestrator.execute_all_tasks_concurrent()
+            else:
+                logger.info("Executing all 3 hackathon challenge tasks...")
+                package = orchestrator.execute_all_tasks()
+
+            display_telemetry_table(package)
+
+            if args.export:
+                orchestrator.export_reports(package, output_dir="reports")
+                if HAS_RICH and console:
+                    console.print("\n[bold green]Reports generated successfully in reports/ directory:[/bold green]")
+                    console.print("  - reports/task1_ecommerce.md")
+                    console.print("  - reports/task2_medical.md")
+                    console.print("  - reports/task3_quantum.md")
+                    console.print("  - reports/submission_package.json")
+                else:
+                    print("\nReports successfully exported to reports/ directory.")
+
+        return 0
+    except PromptAutomationError as exc:
+        logger.error("Execution aborted cleanly: %s", exc)
+        return 1
+    except KeyboardInterrupt:
+        logger.warning("Execution interrupted by user.")
+        return 130
+    except Exception as exc:
+        logger.error("Unexpected CLI failure: %s", default_guardrail.mask_secrets(str(exc)))
+        return 1
 
 
 if __name__ == "__main__":

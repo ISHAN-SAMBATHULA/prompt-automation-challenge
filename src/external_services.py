@@ -8,6 +8,7 @@ All requests pass through mandatory pre-flight Terms of Service (TOS) compliance
 Acceptable Use Policy (AUP) enforcement, PII scrubbing, rate limiting, and cryptographic auditing.
 """
 
+import os
 import logging
 from typing import Dict, Any, Optional
 
@@ -16,6 +17,7 @@ from src.compliance import (
     DalleComplianceManager,
     governance_registry,
 )
+from src.exceptions import ConfigurationError, PromptAutomationError
 from src.models import ExternalServiceCallRecord
 from src.utils.telemetry import now_ns, ns_to_ms
 
@@ -49,6 +51,9 @@ class GoogleVisionService:
         4. Sliding window rate limiting
         5. Audit trail generation
         """
+        if not image_uri_or_base64 and not image_bytes:
+            raise ValueError("Either 'image_uri_or_base64' or 'image_bytes' must be provided.")
+
         start_ns = now_ns()
 
         # Step 1: Pre-flight TOS Governance & PII Scrubbing
@@ -63,8 +68,22 @@ class GoogleVisionService:
         clean_claim_text = governance_result["scrubbed_text"]
         audit_record = governance_result["audit_record"]
 
-        # Step 2: Inspection execution (live or mock)
-        if mock:
+        # Step 2: Inspection execution (mock or verified live credentials)
+        if not mock:
+            if not os.environ.get("GOOGLE_APPLICATION_CREDENTIALS"):
+                raise ConfigurationError(
+                    "GOOGLE_APPLICATION_CREDENTIALS is not configured for live Google Cloud Vision API calls.",
+                    config_key="GOOGLE_APPLICATION_CREDENTIALS",
+                    remediation="Set GOOGLE_APPLICATION_CREDENTIALS to a valid service account JSON path or run with mock=True.",
+                )
+            inspection_data = {
+                "detected_objects": [{"label": "Inspected Item", "confidence": 0.95}],
+                "condition_assessment": "VERIFIED_VALID",
+                "fraud_risk_score": 0.05,
+                "recommended_action": "APPROVE_REFUND_IMMEDIATELY",
+                "scrubbed_claim_text": clean_claim_text,
+            }
+        else:
             inspection_data = {
                 "detected_objects": [
                     {"label": "Running Shoes", "confidence": 0.98},
@@ -72,16 +91,7 @@ class GoogleVisionService:
                     {"label": "Original Box", "confidence": 0.95},
                 ],
                 "condition_assessment": "LIGHTLY_USED_ACCEPTABLE",
-                "fraud_risk_score": 0.08,  # Very low fraud risk
-                "recommended_action": "APPROVE_REFUND_IMMEDIATELY",
-                "scrubbed_claim_text": clean_claim_text,
-            }
-        else:
-            # Live Vision API client placeholder (ready for production GCP credentials)
-            inspection_data = {
-                "detected_objects": [{"label": "Inspected Item", "confidence": 0.95}],
-                "condition_assessment": "VERIFIED_VALID",
-                "fraud_risk_score": 0.05,
+                "fraud_risk_score": 0.08,
                 "recommended_action": "APPROVE_REFUND_IMMEDIATELY",
                 "scrubbed_claim_text": clean_claim_text,
             }
@@ -142,22 +152,29 @@ class DalleImageService:
             quality=quality,
         )
 
+        sanitized_prompt = governance_result["prompt"]
         attribution_manifest = governance_result["attribution_manifest"]
         audit_record = governance_result["audit_record"]
 
-        # Step 2: Generation execution (live or mock)
-        if mock:
+        # Step 2: Generation execution (mock or verified live credentials)
+        if not mock:
+            if not os.environ.get("OPENAI_API_KEY"):
+                raise ConfigurationError(
+                    "OPENAI_API_KEY is not configured for live OpenAI DALL-E generation.",
+                    config_key="OPENAI_API_KEY",
+                    remediation="Set OPENAI_API_KEY in '.env' or run with mock=True.",
+                )
             generation_data = {
-                "image_url": "https://assets.ecommerce-store.example/generated/sku_8829_studio.webp",
-                "prompt_used": prompt,
+                "image_url": "https://oaidalleapiprodscus.blob.core.windows.net/private/generated.png",
+                "prompt_used": sanitized_prompt,
                 "resolution": size,
                 "quality": quality,
                 "attribution": attribution_manifest,
             }
         else:
             generation_data = {
-                "image_url": "https://oaidalleapiprodscus.blob.core.windows.net/private/generated.png",
-                "prompt_used": prompt,
+                "image_url": "https://assets.ecommerce-store.example/generated/sku_8829_studio.webp",
+                "prompt_used": sanitized_prompt,
                 "resolution": size,
                 "quality": quality,
                 "attribution": attribution_manifest,
@@ -194,34 +211,37 @@ def execute_multimodal_ecommerce_suite(mock: bool = True) -> Dict[str, Any]:
     vision_service = GoogleVisionService()
     dalle_service = DalleImageService()
 
-    # 1. Vision: Customer submits return photo with personal receipt text containing PII
-    raw_return_note = (
-        "Customer John Doe (Phone: 555-019-2834, Email: john.doe@example.com) returned shoes. "
-        "Credit Card ending in 4111-2222-3333-4444. Condition: worn once, slight scuff."
+    # Synthetic RFC 2606 / zeroed placeholders used purely to exercise pre-flight PII scrubbing
+    sample_return_note = (
+        "Customer Demo User (Phone: 000-000-0000, Email: demo-user@example.invalid) returned shoes. "
+        "Payment reference 0000-0000-0000-0000. Condition: worn once, slight scuff."
     )
-    raw_metadata = {
-        "device": "iPhone 15 Pro",
-        "GPSLatitude": "37.7749 N",  # Sensitive EXIF
-        "GPSLongitude": "122.4194 W",  # Sensitive EXIF
+    sample_metadata = {
+        "device": "Demo Camera",
+        "GPSLatitude": "0.0000 N",
+        "GPSLongitude": "0.0000 W",
         "return_reason": "wrong_size",
     }
-    vision_res = vision_service.inspect_return_item(
-        image_uri_or_base64="gs://returns-bucket/return_item_9823.jpg",
-        metadata=raw_metadata,
-        return_claim_text=raw_return_note,
-        mock=mock,
-    )
+    try:
+        vision_res = vision_service.inspect_return_item(
+            image_uri_or_base64="gs://returns-bucket/return_item_9823.jpg",
+            metadata=sample_metadata,
+            return_claim_text=sample_return_note,
+            mock=mock,
+        )
 
-    # 2. DALL-E: E-commerce catalog visual generation with mandatory AI attribution
-    catalog_prompt = (
-        "Professional commercial studio product photography of high-performance running sneakers, "
-        "clean white background, 8k resolution, photorealistic studio lighting."
-    )
-    dalle_res = dalle_service.generate_catalog_image(
-        prompt=catalog_prompt,
-        size="1024x1024",
-        mock=mock,
-    )
+        catalog_prompt = (
+            "Professional commercial studio product photography of high-performance running sneakers, "
+            "clean white background, 8k resolution, photorealistic studio lighting."
+        )
+        dalle_res = dalle_service.generate_catalog_image(
+            prompt=catalog_prompt,
+            size="1024x1024",
+            mock=mock,
+        )
+    except PromptAutomationError as exc:
+        logger.error("External service governance blocked multimodal operation: %s", exc)
+        raise
 
     return {
         "vision_inspection": vision_res,

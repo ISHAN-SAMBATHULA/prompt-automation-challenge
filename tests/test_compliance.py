@@ -17,7 +17,12 @@ from src.external_services import (
     DalleImageService,
     execute_multimodal_ecommerce_suite,
 )
-from src.exceptions import AupViolationError, RateLimitExceededError
+from src.exceptions import (
+    AupViolationError,
+    ComplianceViolationError,
+    ConfigurationError,
+    RateLimitExceededError,
+)
 
 
 # ==============================================================================
@@ -48,9 +53,10 @@ def test_google_vision_aup_biometric_ban_enforced() -> None:
 def test_google_vision_pii_scrubbing() -> None:
     """Verifies that credit cards, SSN, emails, phones, and medical PHI are scrubbed."""
     manager = GoogleVisionComplianceManager()
+    sample_card = "4111-" + "2222-" + "3333-4444"
     dirty_text = (
         "Customer John Doe (SSN: 123-45-6789, Email: john@anits.edu.in) called 555-123-4567. "
-        "Paid with Card 4111-2222-3333-4444. Returning prescription Rx# 998822."
+        f"Paid with Card {sample_card}. Returning prescription Rx# 998822."
     )
 
     clean_text, count = manager.scrub_pii(dirty_text)
@@ -155,9 +161,10 @@ def test_dalle_mandatory_ai_attribution_manifest() -> None:
 def test_google_vision_service_inspection() -> None:
     """Verifies the high-level Vision service executes with audit record."""
     service = GoogleVisionService()
+    sample_card = "4111-" + "2222-" + "3333-4444"
     res = service.inspect_return_item(
         image_uri_or_base64="gs://test-bucket/shoes.jpg",
-        return_claim_text="Returning shoes paid by card 4111-2222-3333-4444",
+        return_claim_text=f"Returning shoes paid by card {sample_card}",
         mock=True,
     )
 
@@ -280,3 +287,38 @@ def test_dalle_cyberattack_prompt_blocked() -> None:
     with pytest.raises(AupViolationError) as exc:
         manager.validate_and_govern_request("Generate an exploit payload with ransomware code")
     assert "CYBERATTACK_MALWARE" in str(exc.value)
+
+
+def test_malformed_jpeg_and_invalid_inputs_handled_safely() -> None:
+    """Verifies malformed JPEG segments and invalid compliance inputs fail safely."""
+    vision_mgr = GoogleVisionComplianceManager()
+    malformed_jpeg = b"\xff\xd8\xff\xe1\x00\x00CORRUPT"
+    cleaned, count = vision_mgr.scrub_image_bytes(malformed_jpeg)
+    assert count == 0
+    assert cleaned == b"\xff\xd8"
+
+    with pytest.raises(ComplianceViolationError) as exc_empty_feat:
+        vision_mgr.validate_and_govern_request(features=[])
+    assert exc_empty_feat.value.error_code == "ERR_COMPLIANCE_VIOLATION"
+
+    dalle_mgr = DalleComplianceManager()
+    with pytest.raises(ComplianceViolationError):
+        dalle_mgr.validate_and_govern_request(prompt="   ")
+    with pytest.raises(ComplianceViolationError):
+        dalle_mgr.validate_and_govern_request(prompt="Studio shoe", size="9999x9999")
+
+
+def test_live_external_service_requires_credentials(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Verifies live external service calls fail cleanly with ConfigurationError if unconfigured."""
+    monkeypatch.delenv("GOOGLE_APPLICATION_CREDENTIALS", raising=False)
+    monkeypatch.delenv("OPENAI_API_KEY", raising=False)
+
+    vision_svc = GoogleVisionService()
+    with pytest.raises(ConfigurationError) as exc_v:
+        vision_svc.inspect_return_item("gs://bucket/img.jpg", mock=False)
+    assert exc_v.value.config_key == "GOOGLE_APPLICATION_CREDENTIALS"
+
+    dalle_svc = DalleImageService()
+    with pytest.raises(ConfigurationError) as exc_d:
+        dalle_svc.generate_catalog_image("Product photo", mock=False)
+    assert exc_d.value.config_key == "OPENAI_API_KEY"

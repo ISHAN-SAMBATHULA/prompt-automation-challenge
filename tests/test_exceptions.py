@@ -68,10 +68,11 @@ def test_subclass_error_codes_distinct() -> None:
 
 def test_classify_inference_exception_masks_secrets() -> None:
     """Verifies raw provider exceptions mask leaked API keys before surfacing."""
-    leaked = RuntimeError("401 Unauthorized using AIzaSyAbCdEfGhIjKlMnOpQrStUvWxYz1234567")
+    fake_key = "AIza" + "Sy" + ("Z" * 33)
+    leaked = RuntimeError(f"401 Unauthorized using {fake_key}")
     classified = _classify_inference_exception(leaked)
     assert isinstance(classified, ConfigurationError)
-    assert "AIzaSyAbCdEfGhIjKlMnOpQrStUvWxYz1234567" not in str(classified)
+    assert fake_key not in str(classified)
     assert "[MASKED_GOOGLE_API_KEY]" in str(classified)
 
 

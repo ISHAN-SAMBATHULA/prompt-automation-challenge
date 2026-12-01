@@ -261,26 +261,26 @@
   "telemetry": [
     {
       "task_name": "Task 1: E-Commerce Automation",
-      "execution_time_seconds": 0.199,
+      "execution_time_seconds": 0.0303,
       "model_name": "mocked-gemini",
       "total_tokens": 1341,
       "prompt_tokens": 288,
       "completion_tokens": 1053,
       "status": "MOCKED",
       "error_message": null,
-      "execution_time_ms": 199.002,
+      "execution_time_ms": 30.307,
       "cpu_time_ms": 31.25,
       "thread_cpu_time_ms": 15.625,
-      "thread_id": 30944,
-      "memory_peak_mb": 0.129,
-      "tokens_per_second": 6738.69,
+      "thread_id": 32760,
+      "memory_peak_mb": 0.128,
+      "tokens_per_second": 44257.43,
       "ttft_ms": null,
       "stage_latencies_ms": {
-        "security_validation": 6.289,
-        "prompt_formatting": 6.643,
-        "compliance_verification": 172.471,
-        "model_invocation": 0.858,
-        "output_parsing": 0.218
+        "security_validation": 0.841,
+        "prompt_formatting": 1.151,
+        "compliance_verification": 25.197,
+        "model_invocation": 0.31,
+        "output_parsing": 0.044
       },
       "stage_cpu_latencies_ms": {
         "security_validation": 0.0,
@@ -289,13 +289,13 @@
         "model_invocation": 0.0,
         "output_parsing": 0.0
       },
-      "timestamp_iso": "2026-12-01T14:39:15.218538+00:00",
+      "timestamp_iso": "2026-12-01T16:51:25.222634+00:00",
       "metadata": {},
       "external_service_calls": [
         {
           "service": "Google Cloud Vision API",
           "endpoint": "images:annotate",
-          "latency_ms": 98.468,
+          "latency_ms": 15.706,
           "status_code": 200,
           "is_mock": true,
           "compliance_passed": true,
@@ -304,7 +304,7 @@
         {
           "service": "OpenAI DALL-E",
           "endpoint": "images/generations",
-          "latency_ms": 70.808,
+          "latency_ms": 9.203,
           "status_code": 200,
           "is_mock": true,
           "compliance_passed": true,
@@ -314,26 +314,26 @@
     },
     {
       "task_name": "Task 2: Medical Domain Automation",
-      "execution_time_seconds": 0.038,
+      "execution_time_seconds": 0.0035,
       "model_name": "mocked-gemini",
       "total_tokens": 1398,
       "prompt_tokens": 370,
       "completion_tokens": 1028,
       "status": "MOCKED",
       "error_message": null,
-      "execution_time_ms": 37.992,
+      "execution_time_ms": 3.464,
       "cpu_time_ms": 0.0,
       "thread_cpu_time_ms": 0.0,
-      "thread_id": 4088,
-      "memory_peak_mb": 0.099,
-      "tokens_per_second": 36789.47,
+      "thread_id": 18972,
+      "memory_peak_mb": 0.095,
+      "tokens_per_second": 399428.57,
       "ttft_ms": null,
       "stage_latencies_ms": {
-        "security_validation": 0.149,
-        "prompt_formatting": 6.32,
-        "compliance_verification": 0.018,
-        "model_invocation": 0.506,
-        "output_parsing": 0.293
+        "security_validation": 0.055,
+        "prompt_formatting": 1.02,
+        "compliance_verification": 0.005,
+        "model_invocation": 0.148,
+        "output_parsing": 0.09
       },
       "stage_cpu_latencies_ms": {
         "security_validation": 0.0,
@@ -342,41 +342,41 @@
         "model_invocation": 0.0,
         "output_parsing": 0.0
       },
-      "timestamp_iso": "2026-12-01T14:39:15.076401+00:00",
+      "timestamp_iso": "2026-12-01T16:51:25.205097+00:00",
       "metadata": {},
       "external_service_calls": []
     },
     {
       "task_name": "Task 3: Quantum Computing vs AI",
-      "execution_time_seconds": 0.0233,
+      "execution_time_seconds": 0.0034,
       "model_name": "mocked-gemini",
       "total_tokens": 1594,
       "prompt_tokens": 426,
       "completion_tokens": 1168,
       "status": "MOCKED",
       "error_message": null,
-      "execution_time_ms": 23.329,
-      "cpu_time_ms": 15.625,
-      "thread_cpu_time_ms": 15.625,
-      "thread_id": 4088,
-      "memory_peak_mb": 0.119,
-      "tokens_per_second": 68412.02,
+      "execution_time_ms": 3.381,
+      "cpu_time_ms": 0.0,
+      "thread_cpu_time_ms": 0.0,
+      "thread_id": 18972,
+      "memory_peak_mb": 0.118,
+      "tokens_per_second": 468823.53,
       "ttft_ms": null,
       "stage_latencies_ms": {
-        "security_validation": 0.172,
-        "prompt_formatting": 5.137,
-        "compliance_verification": 0.018,
-        "model_invocation": 0.541,
-        "output_parsing": 0.098
+        "security_validation": 0.057,
+        "prompt_formatting": 0.875,
+        "compliance_verification": 0.01,
+        "model_invocation": 0.203,
+        "output_parsing": 0.034
       },
       "stage_cpu_latencies_ms": {
         "security_validation": 0.0,
-        "prompt_formatting": 15.625,
+        "prompt_formatting": 0.0,
         "compliance_verification": 0.0,
         "model_invocation": 0.0,
         "output_parsing": 0.0
       },
-      "timestamp_iso": "2026-12-01T14:39:15.122984+00:00",
+      "timestamp_iso": "2026-12-01T16:51:25.208866+00:00",
       "metadata": {},
       "external_service_calls": []
     }
@@ -394,6 +394,6 @@
     ],
     "audit_records_count": 2
   },
-  "total_execution_time_ms": 220.894,
+  "total_execution_time_ms": 33.304,
   "overall_status": "ALL_TASKS_COMPLETED_SUCCESSFULLY"
 }

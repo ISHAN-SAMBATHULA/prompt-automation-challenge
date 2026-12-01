@@ -29,8 +29,8 @@ jobs:
 
     - name: Security & Code Quality Check
       run: |
-        flake8 src tests main.py task1.py task2.py task3.py --count --show-source --statistics
-        mypy src tests main.py task1.py task2.py task3.py
+        flake8 src tests main.py app.py task1.py task2.py task3.py --count --show-source --statistics
+        mypy src tests main.py app.py task1.py task2.py task3.py
 
     - name: Run Pytest Test Suite
       run: |

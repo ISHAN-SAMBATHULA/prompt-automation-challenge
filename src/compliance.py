@@ -10,6 +10,7 @@ Enforces strict compliance for:
 """
 
 import re
+import secrets
 import time
 import hashlib
 import logging
@@ -20,6 +21,7 @@ from datetime import datetime, timezone
 from src.models import ComplianceAuditRecord
 from src.exceptions import (
     AupViolationError,
+    ComplianceViolationError,
     RateLimitExceededError,
 )
 
@@ -294,6 +296,9 @@ class GoogleVisionComplianceManager:
                     stripped.extend(image_data[pos:])
                     break
                 length = int.from_bytes(image_data[pos + 2 : pos + 4], "big")
+                if length < 2 or pos + 2 + length > len(image_data):
+                    logger.warning("Malformed JPEG segment length (%d); halting EXIF scan safely.", length)
+                    break
                 # APP1 (EXIF) = 0xE1, APP2 = 0xE2
                 if marker in (0xE1, 0xE2):
                     stripped_count += 1
@@ -316,6 +321,13 @@ class GoogleVisionComplianceManager:
         Full pre-flight TOS compliance verification for Google Cloud Vision API.
         Enforces AUP, rate limits, PII scrubbing, EXIF purging, and logs an immutable audit trail.
         """
+        if not features:
+            raise ComplianceViolationError(
+                "Google Cloud Vision request must specify at least one detection feature.",
+                service="Google Cloud Vision API",
+                policy_code="GCP_VISION_EMPTY_FEATURES",
+            )
+
         # 1. Rate Limiting Check
         if not self.rate_limiter.check_and_consume():
             retry_after = self.rate_limiter.get_retry_after()
@@ -344,7 +356,7 @@ class GoogleVisionComplianceManager:
         total_redacted = pii_count + exif_count + byte_stripped_count
 
         # 4. Cryptographic Request Hash for Audit Trail
-        hash_input = f"{features}:{scrubbed_text}:{time.time()}"
+        hash_input = f"{features}:{scrubbed_text}:{time.perf_counter_ns()}:{secrets.token_hex(8)}"
         req_hash = hashlib.sha256(hash_input.encode("utf-8")).hexdigest()[:16]
 
         audit_record = ComplianceAuditRecord(
@@ -520,7 +532,7 @@ class DalleComplianceManager:
         'Users must not represent output from services as human-generated when it is not.'
         """
         manifest_hash = hashlib.sha256(
-            f"{prompt}:{model_name}:{time.time()}".encode("utf-8")
+            f"{prompt}:{model_name}:{time.perf_counter_ns()}:{secrets.token_hex(8)}".encode("utf-8")
         ).hexdigest()[:16]
 
         return {
@@ -560,8 +572,22 @@ class DalleComplianceManager:
                 },
             )
 
-        # 2. Prompt Sanitization
+        # 2. Prompt Sanitization & Validation
         sanitized_prompt, sanitizations = self.sanitize_prompt(prompt)
+        if not sanitized_prompt:
+            raise ComplianceViolationError(
+                "DALL-E prompt cannot be empty after sanitization.",
+                service="OpenAI DALL-E",
+                policy_code="OPENAI_EMPTY_PROMPT",
+            )
+        allowed_sizes = {"256x256", "512x512", "1024x1024", "1024x1792", "1792x1024"}
+        if size not in allowed_sizes:
+            raise ComplianceViolationError(
+                f"Unsupported DALL-E image resolution '{size}'.",
+                service="OpenAI DALL-E",
+                policy_code="OPENAI_INVALID_SIZE",
+                details={"allowed_sizes": sorted(allowed_sizes)},
+            )
 
         # 3. Content Policy Validation
         self.check_content_policy(sanitized_prompt)

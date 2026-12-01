@@ -50,6 +50,7 @@ from src.exceptions import (
     PromptAutomationError,
     ComplianceViolationError,
     StructuredParsingError,
+    TaskExecutionError,
 )
 
 logger = logging.getLogger(__name__)
@@ -150,7 +151,11 @@ class HackathonOrchestrator:
             logger.info("Task 1 completed successfully in %.2f ms.", ns_to_ms(now_ns() - start_ns))
             return result
         except Exception as exc:
-            logger.error("Task 1 failed after %.2f ms: %s", ns_to_ms(now_ns() - start_ns), str(exc))
+            logger.error(
+                "Task 1 failed after %.2f ms: %s",
+                ns_to_ms(now_ns() - start_ns),
+                default_guardrail.mask_secrets(str(exc)),
+            )
             raise
 
     def execute_task2(self, query: Optional[str] = None) -> Task2MedicalOutput:
@@ -161,7 +166,11 @@ class HackathonOrchestrator:
             logger.info("Task 2 completed successfully in %.2f ms.", ns_to_ms(now_ns() - start_ns))
             return result
         except Exception as exc:
-            logger.error("Task 2 failed after %.2f ms: %s", ns_to_ms(now_ns() - start_ns), str(exc))
+            logger.error(
+                "Task 2 failed after %.2f ms: %s",
+                ns_to_ms(now_ns() - start_ns),
+                default_guardrail.mask_secrets(str(exc)),
+            )
             raise
 
     def execute_task3(self, query: Optional[str] = None) -> Task3QuantumOutput:
@@ -172,7 +181,11 @@ class HackathonOrchestrator:
             logger.info("Task 3 completed successfully in %.2f ms.", ns_to_ms(now_ns() - start_ns))
             return result
         except Exception as exc:
-            logger.error("Task 3 failed after %.2f ms: %s", ns_to_ms(now_ns() - start_ns), str(exc))
+            logger.error(
+                "Task 3 failed after %.2f ms: %s",
+                ns_to_ms(now_ns() - start_ns),
+                default_guardrail.mask_secrets(str(exc)),
+            )
             raise
 
     def _run_task1_profiled(self) -> Tuple[Optional[Task1EcommerceOutput], ExecutionTelemetry]:
@@ -490,35 +503,53 @@ class HackathonOrchestrator:
 
         return self._finalize_package(package, suite_start_ns)
 
+    @staticmethod
+    def _write_report_file(path: str, content: str) -> None:
+        """Safely writes exported report content, raising TaskExecutionError on I/O failure."""
+        try:
+            with open(path, "w", encoding="utf-8") as f:
+                f.write(content)
+        except OSError as exc:
+            raise TaskExecutionError(
+                f"Failed to write report file '{path}': {exc}",
+                task_name="ReportExport",
+                stage="export_reports",
+                cause=exc,
+            ) from exc
+
     def export_reports(
         self, package: HackathonSubmissionPackage, output_dir: str = "reports"
     ) -> None:
         """
         Exports clean markdown and JSON reports for automated reviewers to inspect.
         """
-        os.makedirs(output_dir, exist_ok=True)
+        try:
+            os.makedirs(output_dir, exist_ok=True)
+        except OSError as exc:
+            raise TaskExecutionError(
+                f"Failed to create report output directory '{output_dir}': {exc}",
+                task_name="ReportExport",
+                stage="export_reports",
+                cause=exc,
+            ) from exc
 
         json_path = os.path.join(output_dir, "submission_package.json")
-        with open(json_path, "w", encoding="utf-8") as f:
-            f.write(package.model_dump_json(indent=2))
+        self._write_report_file(json_path, package.model_dump_json(indent=2))
         logger.info("Exported JSON report to %s", json_path)
 
         if package.task1_result:
             t1_md = os.path.join(output_dir, "task1_ecommerce.md")
-            with open(t1_md, "w", encoding="utf-8") as f:
-                f.write(self._render_task1_markdown(package.task1_result))
+            self._write_report_file(t1_md, self._render_task1_markdown(package.task1_result))
             logger.info("Exported Task 1 Markdown report to %s", t1_md)
 
         if package.task2_result:
             t2_md = os.path.join(output_dir, "task2_medical.md")
-            with open(t2_md, "w", encoding="utf-8") as f:
-                f.write(self._render_task2_markdown(package.task2_result))
+            self._write_report_file(t2_md, self._render_task2_markdown(package.task2_result))
             logger.info("Exported Task 2 Markdown report to %s", t2_md)
 
         if package.task3_result:
             t3_md = os.path.join(output_dir, "task3_quantum.md")
-            with open(t3_md, "w", encoding="utf-8") as f:
-                f.write(self._render_task3_markdown(package.task3_result))
+            self._write_report_file(t3_md, self._render_task3_markdown(package.task3_result))
             logger.info("Exported Task 3 Markdown report to %s", t3_md)
 
     def _render_task1_markdown(self, data: Task1EcommerceOutput) -> str:

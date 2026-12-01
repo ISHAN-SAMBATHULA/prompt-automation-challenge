@@ -42,12 +42,12 @@ def test_prompt_injection_detection_raises_error(malicious_prompt: str) -> None:
 
 def test_secret_masking() -> None:
     """Verifies that Google, OpenAI, OAuth, and bearer tokens are masked before logging."""
-    fake_gemini_key = "AIzaSyAbCdEfGhIjKlMnOpQrStUvWxYz1234567"
-    fake_openai_key = "sk-proj1234567890abcdefghijklmnop"
-    fake_oauth_tok = "ya29.a0AfB_byC1234567890abcdefghij"
+    fake_gemini_key = "AIza" + "Sy" + ("A" * 33)
+    fake_openai_key = "sk-proj" + ("12345678" * 3)
+    fake_oauth_tok = "ya29." + ("a0AfB_" * 4)
     raw_log = (
         f"Inference failed with key: {fake_gemini_key}, openai: {fake_openai_key}, "
-        f"oauth: {fake_oauth_tok}, and bearer abcdefghijklmnopqrstuvwxyz123"
+        f"oauth: {fake_oauth_tok}, and bearer " + ("x" * 28)
     )
 
     masked = default_guardrail.mask_secrets(raw_log)
@@ -65,19 +65,21 @@ def test_secret_masking_logging_filter() -> None:
     import logging
     from src.utils.logger import SecretMaskingFilter
 
+    fake_gemini_key = "AIza" + "Sy" + ("B" * 33)
+    fake_openai_key = "sk-proj" + ("98765432" * 3)
     filt = SecretMaskingFilter()
     record = logging.LogRecord(
         name="test",
         level=logging.ERROR,
         pathname=__file__,
         lineno=1,
-        msg="Failed using AIzaSyAbCdEfGhIjKlMnOpQrStUvWxYz1234567 and %s",
-        args=("sk-proj1234567890abcdefghijklmnop",),
+        msg=f"Failed using {fake_gemini_key} and %s",
+        args=(fake_openai_key,),
         exc_info=None,
     )
     assert filt.filter(record) is True
     rendered = record.getMessage()
-    assert "AIzaSyAbCdEfGhIjKlMnOpQrStUvWxYz1234567" not in rendered
-    assert "sk-proj1234567890abcdefghijklmnop" not in rendered
+    assert fake_gemini_key not in rendered
+    assert fake_openai_key not in rendered
     assert "[MASKED_GOOGLE_API_KEY]" in rendered
     assert "[MASKED_OPENAI_API_KEY]" in rendered

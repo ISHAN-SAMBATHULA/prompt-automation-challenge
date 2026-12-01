@@ -20,12 +20,12 @@ class AppSettings(BaseSettings):
         description="Google Gemini API key from AI Studio"
     )
     gemini_model: str = Field(
-        default="gemini-1.5-flash",
+        default="gemini-2.5-flash",
         alias="GEMINI_MODEL",
-        description="Default Gemini model (e.g., gemini-1.5-flash, gemini-1.5-pro)"
+        description="Default Gemini model (e.g., gemini-2.5-flash, gemini-2.5-pro)"
     )
     fallback_model: str = Field(
-        default="gemini-1.5-flash",
+        default="gemini-2.5-flash",
         alias="FALLBACK_MODEL",
         description="Fallback model if primary reaches quota"
     )

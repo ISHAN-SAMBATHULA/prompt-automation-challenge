@@ -247,8 +247,12 @@ cp .env.example .env
 # Execute all 3 tasks with telemetry and TOS governance:
 python main.py --all
 
-# Execute all 3 tasks concurrently (async LangChain ainvoke + asyncio.gather):
+# Execute all 3 tasks concurrently (thread-pool or async LangChain ainvoke):
+python main.py --all --concurrent
 python main.py --all --async-mode
+
+# Launch the interactive Streamlit web studio:
+streamlit run app.py
 
 # Execute individual tasks via main CLI:
 python main.py --task 1    # Task 1: E-Commerce
@@ -268,13 +272,14 @@ python main.py --all --mock
 
 ## Automated Test Suite & Verification
 
-The repository contains 51 comprehensive unit, security, telemetry, exception, and compliance tests:
+The repository contains 58 comprehensive unit, security, telemetry, exception, UI, and compliance tests:
 
 ```bash
 # Run the complete test suite:
 pytest -v
 
 # Run specific test modules:
+pytest tests/test_app.py -v            # Interactive dashboard helpers & task routing
 pytest tests/test_telemetry.py -v      # Multi-threaded nanosecond & thread-CPU timing, TTFT, buffers
 pytest tests/test_exceptions.py -v     # Exception error codes, remediation hints & selective retry
 pytest tests/test_compliance.py -v     # Google Vision & DALL-E TOS compliance & scrubbing
@@ -293,7 +298,7 @@ Use this script if recording a screen capture for the optional YouTube demo link
 - **[0:25 - 0:50] Task 1 (E-Commerce) & External Services TOS**: *"In Task 1, we demonstrate how medium-criticality e-commerce tasks like dynamic pricing and return inspection are automated. We enforce Terms of Service compliance for Google Cloud Vision API with PII scrubbing and biometric bans, and DALL-E with Content Policy guardrails and AI attribution watermarking."*
 - **[0:50 - 1:20] Task 2 (Medical)**: *"For Task 2, we provide exactly 5 clinical pros and 5 clinical cons of AI in healthcare, showing why Doctor-in-the-Loop oversight and FDA SaMD compliance are non-negotiable for life-critical systems."*
 - **[1:20 - 1:40] Task 3 (Quantum vs AI)**: *"In Task 3, we evaluate Quantum Computing across Low, Medium, and High criticality, and deliver 5 comprehensive technical comparison points contrasting AI with Quantum mechanics."*
-- **[1:40 - 2:00] High-Performance Telemetry & 100% Tests**: *"Our system includes a thread-safe nanosecond execution profiler with per-thread CPU timing, concurrent async LangChain execution, stage breakdowns, memory tracking, and 51 passing automated unit tests with zero linting errors. Thank you!"*
+- **[1:40 - 2:00] High-Performance Telemetry & 100% Tests**: *"Our system includes an interactive Streamlit dashboard, a thread-safe nanosecond execution profiler with per-thread CPU timing, concurrent execution, and 58 passing automated unit tests with zero linting errors. Thank you!"*
 
 ---
 
