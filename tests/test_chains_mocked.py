@@ -87,3 +87,25 @@ def test_root_entrypoint_scripts() -> None:
     assert task2.main() == 0
     assert task3.main() == 0
 
+
+def test_orchestrator_concurrent_execution() -> None:
+    """Verifies multi-threaded concurrent execution of all 3 tasks via ThreadPoolExecutor."""
+    orchestrator = HackathonOrchestrator(mock=True)
+    package = orchestrator.execute_all_tasks_concurrent()
+
+    assert package.overall_status == "ALL_TASKS_COMPLETED_SUCCESSFULLY"
+    assert package.task1_result is not None
+    assert package.task2_result is not None
+    assert package.task3_result is not None
+    assert len(package.telemetry) == 3
+
+    thread_ids = set()
+    for item in package.telemetry:
+        assert item.status == "MOCKED"
+        assert item.thread_id is not None
+        assert item.thread_cpu_time_ms is not None
+        assert "security_validation" in item.stage_latencies_ms
+        assert "model_invocation" in item.stage_latencies_ms
+        assert "output_parsing" in item.stage_latencies_ms
+        thread_ids.add(item.thread_id)
+    assert len(thread_ids) >= 1

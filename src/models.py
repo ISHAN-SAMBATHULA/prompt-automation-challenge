@@ -253,10 +253,13 @@ class ExecutionTelemetry(BaseModel):
     # Enhanced performance & profiling metrics
     execution_time_ms: float = 0.0
     cpu_time_ms: Optional[float] = None
+    thread_cpu_time_ms: Optional[float] = None
+    thread_id: Optional[int] = None
     memory_peak_mb: Optional[float] = None
     tokens_per_second: Optional[float] = None
     ttft_ms: Optional[float] = None
     stage_latencies_ms: Dict[str, float] = Field(default_factory=dict)
+    stage_cpu_latencies_ms: Dict[str, float] = Field(default_factory=dict)
     timestamp_iso: Optional[str] = None
     metadata: Dict[str, Any] = Field(default_factory=dict)
     external_service_calls: List[ExternalServiceCallRecord] = Field(default_factory=list)

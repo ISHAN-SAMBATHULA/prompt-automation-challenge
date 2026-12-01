@@ -4,6 +4,7 @@ ANITS Hackathon 2024 Solution using LangChain LCEL & Google Gemini LLMs.
 """
 
 import argparse
+import asyncio
 import sys
 import logging
 from typing import Optional
@@ -159,6 +160,16 @@ def main() -> int:
         default=None,
         help="Custom query override for the selected task",
     )
+    parser.add_argument(
+        "--async-mode",
+        action="store_true",
+        help="Run all tasks concurrently using asyncio and LangChain ainvoke",
+    )
+    parser.add_argument(
+        "--concurrent",
+        action="store_true",
+        help="Run all tasks concurrently across isolated worker threads",
+    )
 
     args = parser.parse_args()
 
@@ -209,9 +220,16 @@ def main() -> int:
             print(t3_res.executive_summary)
 
     else:
-        # Default behavior: run all tasks
-        logger.info("Executing all 3 hackathon challenge tasks...")
-        package = orchestrator.execute_all_tasks()
+        # Default behavior: run all tasks (sync or concurrent async)
+        if args.async_mode:
+            logger.info("Executing all 3 hackathon challenge tasks concurrently (async mode)...")
+            package = asyncio.run(orchestrator.aexecute_all_tasks())
+        elif args.concurrent:
+            logger.info("Executing all 3 hackathon challenge tasks concurrently (thread pool)...")
+            package = orchestrator.execute_all_tasks_concurrent()
+        else:
+            logger.info("Executing all 3 hackathon challenge tasks...")
+            package = orchestrator.execute_all_tasks()
 
         display_telemetry_table(package)
 

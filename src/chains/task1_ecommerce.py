@@ -6,7 +6,6 @@ systemic risks (pricing crashes, fraud, bias), and technical mitigation framewor
 
 import logging
 from typing import Optional, Any
-from langchain_core.prompts import ChatPromptTemplate
 from langchain_core.runnables import Runnable
 from langchain_core.language_models import BaseChatModel
 from langchain_core.callbacks import BaseCallbackHandler
@@ -17,7 +16,11 @@ from src.models import (
     RiskFactor,
     MitigationAction,
 )
-from src.chains.llm_factory import create_gemini_chat_model, execute_with_retry
+from src.chains.llm_factory import (
+    build_structured_lcel_chain,
+    invoke_chain_safely,
+    ainvoke_chain_safely,
+)
 from src.security import default_guardrail
 from src.external_services import execute_multimodal_ecommerce_suite
 
@@ -48,14 +51,12 @@ def build_task1_chain(llm: Optional[BaseChatModel] = None) -> Runnable:
     """
     Constructs the LangChain LCEL pipeline for Task 1 using structured outputs.
     """
-    chat_model = llm or create_gemini_chat_model()
-    prompt = ChatPromptTemplate.from_messages([
-        ("system", TASK1_SYSTEM_PROMPT),
-        ("human", TASK1_HUMAN_PROMPT),
-    ])
-
-    structured_llm = chat_model.with_structured_output(Task1EcommerceOutput)
-    return prompt | structured_llm
+    return build_structured_lcel_chain(
+        system_prompt=TASK1_SYSTEM_PROMPT,
+        human_prompt=TASK1_HUMAN_PROMPT,
+        output_schema=Task1EcommerceOutput,
+        llm=llm,
+    )
 
 
 def run_task1_automation(
@@ -89,15 +90,44 @@ def run_task1_automation(
     logger.info("Executing Task 1 E-Commerce Automation Chain...")
     chain = build_task1_chain()
     invoke_kwargs: dict[str, Any] = {"user_query": secured_query}
-    config = {"callbacks": [callback]} if callback else None
-    if config:
-        result: Task1EcommerceOutput = execute_with_retry(chain.invoke, invoke_kwargs, config=config)
-    else:
-        result = execute_with_retry(chain.invoke, invoke_kwargs)
+    result: Task1EcommerceOutput = invoke_chain_safely(chain, invoke_kwargs, callback=callback)
 
     if multimodal_summary:
         result.multimodal_governance = multimodal_summary
 
+    return result
+
+
+async def arun_task1_automation(
+    custom_query: Optional[str] = None,
+    mock: bool = False,
+    callback: Optional[BaseCallbackHandler] = None,
+    include_multimodal_governance: bool = True,
+) -> Task1EcommerceOutput:
+    """Asynchronous Task 1 execution pipeline using LangChain ainvoke."""
+    default_query = (
+        "Is it possible to automate medium criticality tasks like ecommerce related tasks using AI? "
+        "Is there any risk and? is it possible to mitigate this risk any?"
+    )
+    secured_query = default_guardrail.validate_and_secure(custom_query or default_query)
+
+    multimodal_summary = None
+    if include_multimodal_governance:
+        multimodal_res = execute_multimodal_ecommerce_suite(mock=mock)
+        multimodal_summary = multimodal_res.get("governance_summary")
+
+    if mock:
+        mock_output = get_task1_mock_output()
+        if multimodal_summary:
+            mock_output.multimodal_governance = multimodal_summary
+        return mock_output
+
+    chain = build_task1_chain()
+    result: Task1EcommerceOutput = await ainvoke_chain_safely(
+        chain, {"user_query": secured_query}, callback=callback
+    )
+    if multimodal_summary:
+        result.multimodal_governance = multimodal_summary
     return result
 
 

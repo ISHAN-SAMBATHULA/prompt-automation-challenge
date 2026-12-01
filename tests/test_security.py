@@ -41,11 +41,43 @@ def test_prompt_injection_detection_raises_error(malicious_prompt: str) -> None:
 
 
 def test_secret_masking() -> None:
-    """Verifies that API keys and bearer tokens are masked before logging."""
+    """Verifies that Google, OpenAI, OAuth, and bearer tokens are masked before logging."""
     fake_gemini_key = "AIzaSyAbCdEfGhIjKlMnOpQrStUvWxYz1234567"
-    raw_log = f"Inference failed with key: {fake_gemini_key} and bearer abcdefghijklmnopqrstuvwxyz123"
+    fake_openai_key = "sk-proj1234567890abcdefghijklmnop"
+    fake_oauth_tok = "ya29.a0AfB_byC1234567890abcdefghij"
+    raw_log = (
+        f"Inference failed with key: {fake_gemini_key}, openai: {fake_openai_key}, "
+        f"oauth: {fake_oauth_tok}, and bearer abcdefghijklmnopqrstuvwxyz123"
+    )
 
     masked = default_guardrail.mask_secrets(raw_log)
     assert fake_gemini_key not in masked
+    assert fake_openai_key not in masked
+    assert fake_oauth_tok not in masked
     assert "[MASKED_GOOGLE_API_KEY]" in masked
+    assert "[MASKED_OPENAI_API_KEY]" in masked
+    assert "[MASKED_GCP_OAUTH_TOKEN]" in masked
     assert "[MASKED_BEARER_TOKEN]" in masked
+
+
+def test_secret_masking_logging_filter() -> None:
+    """Verifies SecretMaskingFilter redacts secrets from log messages and args."""
+    import logging
+    from src.utils.logger import SecretMaskingFilter
+
+    filt = SecretMaskingFilter()
+    record = logging.LogRecord(
+        name="test",
+        level=logging.ERROR,
+        pathname=__file__,
+        lineno=1,
+        msg="Failed using AIzaSyAbCdEfGhIjKlMnOpQrStUvWxYz1234567 and %s",
+        args=("sk-proj1234567890abcdefghijklmnop",),
+        exc_info=None,
+    )
+    assert filt.filter(record) is True
+    rendered = record.getMessage()
+    assert "AIzaSyAbCdEfGhIjKlMnOpQrStUvWxYz1234567" not in rendered
+    assert "sk-proj1234567890abcdefghijklmnop" not in rendered
+    assert "[MASKED_GOOGLE_API_KEY]" in rendered
+    assert "[MASKED_OPENAI_API_KEY]" in rendered

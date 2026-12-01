@@ -6,7 +6,6 @@ providing exactly 5 Pros and 5 Cons, clinical risks, and life-critical mitigatio
 
 import logging
 from typing import Optional, Any
-from langchain_core.prompts import ChatPromptTemplate
 from langchain_core.runnables import Runnable
 from langchain_core.callbacks import BaseCallbackHandler
 from langchain_core.language_models import BaseChatModel
@@ -16,7 +15,11 @@ from src.models import (
     RiskFactor,
     MitigationAction,
 )
-from src.chains.llm_factory import create_gemini_chat_model, execute_with_retry
+from src.chains.llm_factory import (
+    build_structured_lcel_chain,
+    invoke_chain_safely,
+    ainvoke_chain_safely,
+)
 from src.security import default_guardrail
 
 logger = logging.getLogger(__name__)
@@ -54,14 +57,12 @@ def build_task2_chain(llm: Optional[BaseChatModel] = None) -> Runnable:
     """
     Constructs the LangChain LCEL pipeline for Task 2 using structured outputs.
     """
-    chat_model = llm or create_gemini_chat_model()
-    prompt = ChatPromptTemplate.from_messages([
-        ("system", TASK2_SYSTEM_PROMPT),
-        ("human", TASK2_HUMAN_PROMPT),
-    ])
-
-    structured_llm = chat_model.with_structured_output(Task2MedicalOutput)
-    return prompt | structured_llm
+    return build_structured_lcel_chain(
+        system_prompt=TASK2_SYSTEM_PROMPT,
+        human_prompt=TASK2_HUMAN_PROMPT,
+        output_schema=Task2MedicalOutput,
+        llm=llm,
+    )
 
 
 def run_task2_automation(
@@ -85,11 +86,29 @@ def run_task2_automation(
     logger.info("Executing Task 2 Medical Domain Automation Chain...")
     chain = build_task2_chain()
     invoke_kwargs: dict[str, Any] = {"user_query": secured_query}
-    config = {"callbacks": [callback]} if callback else None
-    if config:
-        result: Task2MedicalOutput = execute_with_retry(chain.invoke, invoke_kwargs, config=config)
-    else:
-        result = execute_with_retry(chain.invoke, invoke_kwargs)
+    result: Task2MedicalOutput = invoke_chain_safely(chain, invoke_kwargs, callback=callback)
+    return result
+
+
+async def arun_task2_automation(
+    custom_query: Optional[str] = None,
+    mock: bool = False,
+    callback: Optional[BaseCallbackHandler] = None,
+) -> Task2MedicalOutput:
+    """Asynchronous Task 2 execution pipeline using LangChain ainvoke."""
+    default_query = (
+        "Is it possible and safe to automate high criticality tasks like medical domain "
+        "Provide 5 bullet points each with Pros and cons. Is there any risk? is it possible to mitigate the risk?"
+    )
+    secured_query = default_guardrail.validate_and_secure(custom_query or default_query)
+
+    if mock:
+        return get_task2_mock_output()
+
+    chain = build_task2_chain()
+    result: Task2MedicalOutput = await ainvoke_chain_safely(
+        chain, {"user_query": secured_query}, callback=callback
+    )
     return result
 
 

@@ -9,6 +9,7 @@ from langchain_core.outputs import LLMResult
 
 from src.utils.telemetry import (
     now_ns,
+    thread_now_ns,
     ns_to_ms,
     ns_to_s,
     StageTracker,
@@ -17,6 +18,7 @@ from src.utils.telemetry import (
 )
 from src.utils.callbacks import PerformanceTrackingCallback
 from src.models import ExecutionTelemetry
+from src.exceptions import TelemetryError
 
 
 def test_nanosecond_timing_helpers() -> None:
@@ -216,3 +218,100 @@ def test_orchestrator_all_five_stages_measured() -> None:
                 f"Stage '{stage}' missing from telemetry for '{item.task_name}'"
             )
             assert item.stage_latencies_ms[stage] >= 0.0
+            assert stage in item.stage_cpu_latencies_ms
+            assert item.stage_cpu_latencies_ms[stage] >= 0.0
+        assert item.thread_cpu_time_ms is not None
+        assert item.thread_id is not None
+
+
+def test_multithreaded_profiler_and_stage_tracker_precision() -> None:
+    """Verifies concurrent ExecutionProfilers and StageTrackers do not race on tracemalloc or CPU time."""
+    import threading
+    from typing import List
+
+    results: List[ExecutionTelemetry] = []
+    errors: List[Exception] = []
+    lock = threading.Lock()
+    shared_tracker = StageTracker()
+
+    def worker(idx: int) -> None:
+        try:
+            t_start = thread_now_ns()
+            with ExecutionProfiler(f"Concurrent Task {idx}", model_name="gemini-1.5-flash") as prof:
+                with prof.stage_tracker.measure("compute"):
+                    _ = sum(x * x for x in range(10000))
+                with shared_tracker.measure(f"stage_{idx}"):
+                    time.sleep(0.005)
+                prof.set_tokens(50, 100)
+            t_delta = thread_now_ns() - t_start
+            assert t_delta >= 0
+            tel = prof.to_telemetry()
+            with lock:
+                results.append(tel)
+        except Exception as exc:
+            with lock:
+                errors.append(exc)
+
+    threads = [threading.Thread(target=worker, args=(i,)) for i in range(6)]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+
+    assert errors == []
+    assert len(results) == 6
+    assert len(shared_tracker.get_stages()) == 6
+    for tel in results:
+        assert tel.status == "SUCCESS"
+        assert tel.thread_cpu_time_ms is not None
+        assert tel.thread_cpu_time_ms >= 0.0
+        assert tel.memory_peak_mb is not None
+
+
+def test_callback_concurrent_run_id_isolation() -> None:
+    """Verifies PerformanceTrackingCallback isolates concurrent runs by run_id without overwriting TTFT."""
+    import threading
+    import uuid
+
+    callback = PerformanceTrackingCallback()
+    run_ids = [uuid.uuid4() for _ in range(4)]
+
+    def run_worker(rid: uuid.UUID, delay_s: float) -> None:
+        callback.on_llm_start({"name": "gemini-1.5-flash"}, ["prompt"], run_id=rid)
+        time.sleep(delay_s)
+        callback.on_llm_new_token("tok", run_id=rid)
+        callback.on_llm_end(
+            LLMResult(generations=[], llm_output={"token_usage": {"prompt_tokens": 10, "completion_tokens": 20}}),
+            run_id=rid,
+        )
+
+    threads = [
+        threading.Thread(target=run_worker, args=(rid, 0.005 * (idx + 1)))
+        for idx, rid in enumerate(run_ids)
+    ]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+
+    all_metrics = callback.get_all_run_metrics()
+    assert len(all_metrics) == 4
+    for rid in run_ids:
+        m = callback.get_run_metrics(rid)
+        assert m is not None
+        assert m["total_tokens"] == 30
+        assert m["ttft_ms"] is not None
+        assert m["latency_ms"] >= 3.0
+
+
+def test_telemetry_buffer_saturation_and_validation() -> None:
+    """Verifies TelemetryBuffer counts dropped events cleanly and rejects invalid types with TelemetryError."""
+    buffer = TelemetryBuffer(maxsize=2)
+    assert buffer.record({"id": 1}) is True
+    assert buffer.record({"id": 2}) is True
+    assert buffer.record({"id": 3}) is False
+    assert buffer.dropped_count() == 1
+
+    with pytest.raises(TelemetryError) as exc_info:
+        buffer.record("invalid_string_payload")  # type: ignore[arg-type]
+    assert exc_info.value.error_code == "ERR_TELEMETRY"

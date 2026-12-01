@@ -29,6 +29,8 @@ INJECTION_PATTERNS: List[re.Pattern] = [
 # Patterns for API keys and secrets that must NEVER be leaked in outputs or logs
 SECRET_PATTERNS: List[Tuple[str, re.Pattern]] = [
     ("GOOGLE_API_KEY", re.compile(r"AIza[0-9A-Za-z\-_]{35}")),
+    ("OPENAI_API_KEY", re.compile(r"\bsk-[A-Za-z0-9\-_]{20,}\b")),
+    ("GCP_OAUTH_TOKEN", re.compile(r"\bya29\.[0-9A-Za-z\-_]{20,}\b")),
     ("BEARER_TOKEN", re.compile(r"bearer\s+[a-zA-Z0-9_\-\.]{20,}", re.IGNORECASE)),
     ("GENERIC_SECRET", re.compile(r"(api[_-]?key|secret|token)\s*[:=]\s*['\"][a-zA-Z0-9_\-\.]{16,}['\"]", re.IGNORECASE)),
 ]

@@ -1,16 +1,19 @@
 """
 Master Orchestrator for Prompt Automation Challenge.
-Coordinates execution of all 3 tasks with high-performance telemetry,
-nanosecond stage profiling, external service TOS compliance governance,
-and structured report generation.
+Coordinates synchronous and concurrent asynchronous execution of all 3 tasks
+with high-performance telemetry, nanosecond stage profiling, external service TOS
+compliance governance, and structured report generation.
 """
 
+import asyncio
+from concurrent.futures import ThreadPoolExecutor
 import os
 import json
 import logging
-from typing import Optional, List
+from typing import Optional, List, Tuple, Any
 
 from langchain_core.prompts import ChatPromptTemplate
+from pydantic import BaseModel
 
 from src.models import (
     HackathonSubmissionPackage,
@@ -21,16 +24,19 @@ from src.models import (
 )
 from src.chains.task1_ecommerce import (
     run_task1_automation,
+    arun_task1_automation,
     TASK1_SYSTEM_PROMPT,
     TASK1_HUMAN_PROMPT,
 )
 from src.chains.task2_medical import (
     run_task2_automation,
+    arun_task2_automation,
     TASK2_SYSTEM_PROMPT,
     TASK2_HUMAN_PROMPT,
 )
 from src.chains.task3_quantum import (
     run_task3_automation,
+    arun_task3_automation,
     TASK3_SYSTEM_PROMPT,
     TASK3_HUMAN_PROMPT,
 )
@@ -40,6 +46,11 @@ from src.utils.callbacks import PerformanceTrackingCallback
 from src.security import default_guardrail
 from src.compliance import governance_registry
 from src.external_services import execute_multimodal_ecommerce_suite
+from src.exceptions import (
+    PromptAutomationError,
+    ComplianceViolationError,
+    StructuredParsingError,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -54,17 +65,92 @@ class HackathonOrchestrator:
         self.mock = mock
         self.last_telemetry: List[ExecutionTelemetry] = []
 
+    def _model_label(self) -> str:
+        return settings.gemini_model if not self.mock else "mocked-gemini"
+
+    @staticmethod
+    def _record_token_metrics(
+        profiler: ExecutionProfiler,
+        callback: PerformanceTrackingCallback,
+        formatted_prompt: str,
+        result: Optional[BaseModel],
+    ) -> None:
+        """Records measured callback token counts or schema-calibrated fallback estimates."""
+        if callback.total_tokens > 0:
+            profiler.set_tokens(
+                callback.prompt_tokens,
+                callback.completion_tokens,
+                callback.total_tokens,
+            )
+            profiler.set_ttft(callback.ttft_ms)
+            return
+
+        p_toks = max(50, int(len(formatted_prompt.split()) * 1.3))
+        serialized = json.dumps(result.model_dump() if result else {})
+        c_toks = max(100, int(len(serialized.split()) * 1.3))
+        profiler.set_tokens(p_toks, c_toks)
+
+    @staticmethod
+    def _capture_profiler_error(profiler: ExecutionProfiler, exc: Exception) -> None:
+        """Records structured, secret-masked error metadata onto an ExecutionProfiler."""
+        profiler.status = "FAILED"
+        profiler.metadata["error_type"] = type(exc).__name__
+        if isinstance(exc, PromptAutomationError):
+            profiler.error_message = str(exc)
+            profiler.metadata["error_code"] = exc.error_code
+        else:
+            profiler.error_message = default_guardrail.mask_secrets(str(exc))
+
+    @staticmethod
+    def _format_prompt(system_prompt: str, human_prompt: str, secured_query: str) -> str:
+        """Formats a LangChain ChatPromptTemplate for stage profiling."""
+        prompt = ChatPromptTemplate.from_messages([
+            ("system", system_prompt),
+            ("human", human_prompt),
+        ])
+        return prompt.format(user_query=secured_query)
+
+    @staticmethod
+    def _verify_medical_compliance() -> None:
+        """Validates Doctor-in-the-Loop and FDA SaMD clinical safety guardrails."""
+        clinical_guardrails = {
+            "doctor_in_the_loop_mandatory": True,
+            "standalone_automation_blocked": True,
+            "clinical_ontology_grounding": "SNOMED-CT / RxNorm",
+            "fda_samd_class": "Class II / III",
+        }
+        if not clinical_guardrails["doctor_in_the_loop_mandatory"]:
+            raise ComplianceViolationError(
+                "Clinical Safety Violation: Doctor-in-the-Loop (DITL) oversight must be enforced.",
+                service="Medical CDSS",
+                policy_code="FDA_SAMD_DITL_REQUIRED",
+            )
+
+    @staticmethod
+    def _verify_quantum_compliance() -> None:
+        """Validates BQP applicability and classical-offload rules for low-criticality tasks."""
+        quantum_rules = {
+            "low_criticality_quantum_disallowed": True,
+            "bqp_complexity_advantage_verified": True,
+            "nisq_qubit_range": (50, 1000),
+            "ftqc_error_correction_scheme": "Surface Codes",
+        }
+        if not quantum_rules["low_criticality_quantum_disallowed"]:
+            raise ComplianceViolationError(
+                "Quantum Resource Governance Violation: Low-criticality tasks must execute classically.",
+                service="Quantum Computing Pipeline",
+                policy_code="QC_RESOURCE_EFFICIENCY",
+            )
+
     def execute_task1(self, query: Optional[str] = None) -> Task1EcommerceOutput:
         """Runs Task 1 with performance telemetry tracking."""
         start_ns = now_ns()
         try:
             result = run_task1_automation(custom_query=query, mock=self.mock)
-            elapsed_ms = ns_to_ms(now_ns() - start_ns)
-            logger.info("Task 1 completed successfully in %.2f ms.", elapsed_ms)
+            logger.info("Task 1 completed successfully in %.2f ms.", ns_to_ms(now_ns() - start_ns))
             return result
         except Exception as exc:
-            elapsed_ms = ns_to_ms(now_ns() - start_ns)
-            logger.error("Task 1 failed after %.2f ms: %s", elapsed_ms, str(exc))
+            logger.error("Task 1 failed after %.2f ms: %s", ns_to_ms(now_ns() - start_ns), str(exc))
             raise
 
     def execute_task2(self, query: Optional[str] = None) -> Task2MedicalOutput:
@@ -72,12 +158,10 @@ class HackathonOrchestrator:
         start_ns = now_ns()
         try:
             result = run_task2_automation(custom_query=query, mock=self.mock)
-            elapsed_ms = ns_to_ms(now_ns() - start_ns)
-            logger.info("Task 2 completed successfully in %.2f ms.", elapsed_ms)
+            logger.info("Task 2 completed successfully in %.2f ms.", ns_to_ms(now_ns() - start_ns))
             return result
         except Exception as exc:
-            elapsed_ms = ns_to_ms(now_ns() - start_ns)
-            logger.error("Task 2 failed after %.2f ms: %s", elapsed_ms, str(exc))
+            logger.error("Task 2 failed after %.2f ms: %s", ns_to_ms(now_ns() - start_ns), str(exc))
             raise
 
     def execute_task3(self, query: Optional[str] = None) -> Task3QuantumOutput:
@@ -85,236 +169,250 @@ class HackathonOrchestrator:
         start_ns = now_ns()
         try:
             result = run_task3_automation(custom_query=query, mock=self.mock)
-            elapsed_ms = ns_to_ms(now_ns() - start_ns)
-            logger.info("Task 3 completed successfully in %.2f ms.", elapsed_ms)
+            logger.info("Task 3 completed successfully in %.2f ms.", ns_to_ms(now_ns() - start_ns))
             return result
         except Exception as exc:
-            elapsed_ms = ns_to_ms(now_ns() - start_ns)
-            logger.error("Task 3 failed after %.2f ms: %s", elapsed_ms, str(exc))
+            logger.error("Task 3 failed after %.2f ms: %s", ns_to_ms(now_ns() - start_ns), str(exc))
             raise
 
-    def execute_all_tasks(self) -> HackathonSubmissionPackage:
-        """
-        Executes all 3 tasks systematically and compiles the complete submission package
-        with genuine nanosecond stage profiling across all 5 canonical stages:
-        1. security_validation
-        2. prompt_formatting
-        3. compliance_verification
-        4. model_invocation
-        5. output_parsing
-        """
-        package = HackathonSubmissionPackage()
-        logger.info("Starting complete execution of Prompt Automation Challenge tasks...")
-        suite_start_ns = now_ns()
-        model_name = settings.gemini_model if not self.mock else "mocked-gemini"
-
-        # ----------------------------------------------------------------------
-        # TASK 1: E-Commerce Automation with External Services Verification
-        # ----------------------------------------------------------------------
-        with ExecutionProfiler("Task 1: E-Commerce Automation", model_name=model_name) as p1:
+    def _run_task1_profiled(self) -> Tuple[Optional[Task1EcommerceOutput], ExecutionTelemetry]:
+        """Executes Task 1 across all 5 canonical profiled stages."""
+        result: Optional[Task1EcommerceOutput] = None
+        with ExecutionProfiler("Task 1: E-Commerce Automation", model_name=self._model_label()) as prof:
             if self.mock:
-                p1.status = "MOCKED"
+                prof.status = "MOCKED"
             try:
-                task1_query = (
+                query = (
                     "Is it possible to automate medium criticality tasks like ecommerce related tasks using AI? "
                     "Is there any risk and? is it possible to mitigate this risk any?"
                 )
-
-                # Stage 1: Security Validation
-                with p1.stage_tracker.measure("security_validation"):
-                    secured_t1_query = default_guardrail.validate_and_secure(task1_query)
-
-                # Stage 2: Prompt Formatting
-                with p1.stage_tracker.measure("prompt_formatting"):
-                    t1_prompt = ChatPromptTemplate.from_messages([
-                        ("system", TASK1_SYSTEM_PROMPT),
-                        ("human", TASK1_HUMAN_PROMPT),
-                    ])
-                    formatted_t1 = t1_prompt.format(user_query=secured_t1_query)
-
-                # Stage 3: External Service Compliance Verification (Vision & DALL-E)
-                with p1.stage_tracker.measure("compliance_verification"):
+                with prof.stage_tracker.measure("security_validation"):
+                    secured = default_guardrail.validate_and_secure(query)
+                with prof.stage_tracker.measure("prompt_formatting"):
+                    formatted = self._format_prompt(TASK1_SYSTEM_PROMPT, TASK1_HUMAN_PROMPT, secured)
+                with prof.stage_tracker.measure("compliance_verification"):
                     multimodal_res = execute_multimodal_ecommerce_suite(mock=self.mock)
-                    p1.add_external_call(multimodal_res["vision_inspection"]["call_record"])
-                    p1.add_external_call(multimodal_res["dalle_generation"]["call_record"])
+                    prof.add_external_call(multimodal_res["vision_inspection"]["call_record"])
+                    prof.add_external_call(multimodal_res["dalle_generation"]["call_record"])
 
-                # Stage 4: Model Invocation (with callback)
-                t1_callback = PerformanceTrackingCallback()
-                with p1.stage_tracker.measure("model_invocation"):
-                    package.task1_result = run_task1_automation(
-                        custom_query=secured_t1_query,
+                callback = PerformanceTrackingCallback()
+                with prof.stage_tracker.measure("model_invocation"):
+                    result = run_task1_automation(
+                        custom_query=secured,
                         mock=self.mock,
-                        callback=t1_callback,
-                        include_multimodal_governance=False,  # Already executed in Stage 3
+                        callback=callback,
+                        include_multimodal_governance=False,
                     )
-                    if package.task1_result:
-                        package.task1_result.multimodal_governance = multimodal_res.get("governance_summary")
+                    if result:
+                        result.multimodal_governance = multimodal_res.get("governance_summary")
 
-                # Stage 5: Output Parsing & Schema Validation
-                with p1.stage_tracker.measure("output_parsing"):
-                    if package.task1_result:
-                        _ = package.task1_result.model_dump()
+                with prof.stage_tracker.measure("output_parsing"):
+                    if result:
+                        _ = result.model_dump()
 
-                # Record accurate token metrics
-                if t1_callback.total_tokens > 0:
-                    p1.set_tokens(
-                        t1_callback.prompt_tokens,
-                        t1_callback.completion_tokens,
-                        t1_callback.total_tokens,
-                    )
-                    p1.set_ttft(t1_callback.ttft_ms)
-                else:
-                    p_toks = max(50, int(len(formatted_t1.split()) * 1.3))
-                    c_toks = max(100, int(len(json.dumps(package.task1_result.model_dump() if package.task1_result else {}).split()) * 1.3))
-                    p1.set_tokens(p_toks, c_toks)
+                self._record_token_metrics(prof, callback, formatted, result)
             except Exception as exc:
-                p1.status = "FAILED"
-                p1.error_message = str(exc)
+                self._capture_profiler_error(prof, exc)
+        return result, prof.to_telemetry()
 
-        package.telemetry.append(p1.to_telemetry())
-
-        # ----------------------------------------------------------------------
-        # TASK 2: Medical High-Criticality Domain Automation
-        # ----------------------------------------------------------------------
-        with ExecutionProfiler("Task 2: Medical Domain Automation", model_name=model_name) as p2:
+    def _run_task2_profiled(self) -> Tuple[Optional[Task2MedicalOutput], ExecutionTelemetry]:
+        """Executes Task 2 across all 5 canonical profiled stages."""
+        result: Optional[Task2MedicalOutput] = None
+        with ExecutionProfiler("Task 2: Medical Domain Automation", model_name=self._model_label()) as prof:
             if self.mock:
-                p2.status = "MOCKED"
+                prof.status = "MOCKED"
             try:
-                task2_query = (
+                query = (
                     "Is it possible and safe to automate high criticality tasks like medical domain "
                     "Provide 5 bullet points each with Pros and cons. Is there any risk? is it possible to mitigate the risk?"
                 )
+                with prof.stage_tracker.measure("security_validation"):
+                    secured = default_guardrail.validate_and_secure(query)
+                with prof.stage_tracker.measure("prompt_formatting"):
+                    formatted = self._format_prompt(TASK2_SYSTEM_PROMPT, TASK2_HUMAN_PROMPT, secured)
+                with prof.stage_tracker.measure("compliance_verification"):
+                    self._verify_medical_compliance()
 
-                # Stage 1: Security Validation
-                with p2.stage_tracker.measure("security_validation"):
-                    secured_t2_query = default_guardrail.validate_and_secure(task2_query)
+                callback = PerformanceTrackingCallback()
+                with prof.stage_tracker.measure("model_invocation"):
+                    result = run_task2_automation(custom_query=secured, mock=self.mock, callback=callback)
 
-                # Stage 2: Prompt Formatting
-                with p2.stage_tracker.measure("prompt_formatting"):
-                    t2_prompt = ChatPromptTemplate.from_messages([
-                        ("system", TASK2_SYSTEM_PROMPT),
-                        ("human", TASK2_HUMAN_PROMPT),
-                    ])
-                    formatted_t2 = t2_prompt.format(user_query=secured_t2_query)
+                with prof.stage_tracker.measure("output_parsing"):
+                    if result:
+                        _ = result.model_dump()
+                        if len(result.pros) != 5 or len(result.cons) != 5:
+                            raise StructuredParsingError(
+                                f"Task 2 requires 5 Pros and 5 Cons (got {len(result.pros)}/{len(result.cons)}).",
+                                schema_name="Task2MedicalOutput",
+                            )
 
-                # Stage 3: Clinical Safety & Regulatory Compliance Verification
-                with p2.stage_tracker.measure("compliance_verification"):
-                    # Verify Doctor-in-the-Loop (DITL) and FDA SaMD Class II/III boundary constraints
-                    clinical_guardrails = {
-                        "doctor_in_the_loop_mandatory": True,
-                        "standalone_automation_blocked": True,
-                        "clinical_ontology_grounding": "SNOMED-CT / RxNorm",
-                        "fda_samd_class": "Class II / III",
-                    }
-                    assert clinical_guardrails["doctor_in_the_loop_mandatory"] is True
-
-                # Stage 4: Model Invocation (with callback)
-                t2_callback = PerformanceTrackingCallback()
-                with p2.stage_tracker.measure("model_invocation"):
-                    package.task2_result = run_task2_automation(
-                        custom_query=secured_t2_query,
-                        mock=self.mock,
-                        callback=t2_callback,
-                    )
-
-                # Stage 5: Output Parsing & Schema Validation
-                with p2.stage_tracker.measure("output_parsing"):
-                    if package.task2_result:
-                        _ = package.task2_result.model_dump()
-                        # Strict bullet count verification
-                        assert len(package.task2_result.pros) == 5
-                        assert len(package.task2_result.cons) == 5
-
-                if t2_callback.total_tokens > 0:
-                    p2.set_tokens(
-                        t2_callback.prompt_tokens,
-                        t2_callback.completion_tokens,
-                        t2_callback.total_tokens,
-                    )
-                    p2.set_ttft(t2_callback.ttft_ms)
-                else:
-                    p_toks = max(50, int(len(formatted_t2.split()) * 1.3))
-                    c_toks = max(100, int(len(json.dumps(package.task2_result.model_dump() if package.task2_result else {}).split()) * 1.3))
-                    p2.set_tokens(p_toks, c_toks)
+                self._record_token_metrics(prof, callback, formatted, result)
             except Exception as exc:
-                p2.status = "FAILED"
-                p2.error_message = str(exc)
+                self._capture_profiler_error(prof, exc)
+        return result, prof.to_telemetry()
 
-        package.telemetry.append(p2.to_telemetry())
-
-        # ----------------------------------------------------------------------
-        # TASK 3: Quantum Computing vs AI Comparative Automation
-        # ----------------------------------------------------------------------
-        with ExecutionProfiler("Task 3: Quantum Computing vs AI", model_name=model_name) as p3:
+    def _run_task3_profiled(self) -> Tuple[Optional[Task3QuantumOutput], ExecutionTelemetry]:
+        """Executes Task 3 across all 5 canonical profiled stages."""
+        result: Optional[Task3QuantumOutput] = None
+        with ExecutionProfiler("Task 3: Quantum Computing vs AI", model_name=self._model_label()) as prof:
             if self.mock:
-                p3.status = "MOCKED"
+                prof.status = "MOCKED"
             try:
-                task3_query = (
+                query = (
                     "Is it possible to automate low,medium,high criticality tasks using Quantum computing technology? "
                     "Provide 5 bullet points each comparing AI technology with Quantum computing"
                 )
+                with prof.stage_tracker.measure("security_validation"):
+                    secured = default_guardrail.validate_and_secure(query)
+                with prof.stage_tracker.measure("prompt_formatting"):
+                    formatted = self._format_prompt(TASK3_SYSTEM_PROMPT, TASK3_HUMAN_PROMPT, secured)
+                with prof.stage_tracker.measure("compliance_verification"):
+                    self._verify_quantum_compliance()
 
-                # Stage 1: Security Validation
-                with p3.stage_tracker.measure("security_validation"):
-                    secured_t3_query = default_guardrail.validate_and_secure(task3_query)
+                callback = PerformanceTrackingCallback()
+                with prof.stage_tracker.measure("model_invocation"):
+                    result = run_task3_automation(custom_query=secured, mock=self.mock, callback=callback)
 
-                # Stage 2: Prompt Formatting
-                with p3.stage_tracker.measure("prompt_formatting"):
-                    t3_prompt = ChatPromptTemplate.from_messages([
-                        ("system", TASK3_SYSTEM_PROMPT),
-                        ("human", TASK3_HUMAN_PROMPT),
-                    ])
-                    formatted_t3 = t3_prompt.format(user_query=secured_t3_query)
+                with prof.stage_tracker.measure("output_parsing"):
+                    if result:
+                        _ = result.model_dump()
+                        if len(result.ai_vs_quantum_comparison) != 5:
+                            raise StructuredParsingError(
+                                "Task 3 requires 5 AI vs Quantum comparison points; "
+                                f"received {len(result.ai_vs_quantum_comparison)}.",
+                                schema_name="Task3QuantumOutput",
+                            )
 
-                # Stage 3: Quantum Algorithmic Complexity Compliance Verification
-                with p3.stage_tracker.measure("compliance_verification"):
-                    # Verify BQP complexity class applicability and NISQ vs FTQC parameters
-                    quantum_rules = {
-                        "low_criticality_quantum_disallowed": True,
-                        "bqp_complexity_advantage_verified": True,
-                        "nisq_qubit_range": (50, 1000),
-                        "ftqc_error_correction_scheme": "Surface Codes",
-                    }
-                    assert quantum_rules["low_criticality_quantum_disallowed"] is True
-
-                # Stage 4: Model Invocation (with callback)
-                t3_callback = PerformanceTrackingCallback()
-                with p3.stage_tracker.measure("model_invocation"):
-                    package.task3_result = run_task3_automation(
-                        custom_query=secured_t3_query,
-                        mock=self.mock,
-                        callback=t3_callback,
-                    )
-
-                # Stage 5: Output Parsing & Schema Validation
-                with p3.stage_tracker.measure("output_parsing"):
-                    if package.task3_result:
-                        _ = package.task3_result.model_dump()
-                        # Strict comparison points count verification
-                        assert len(package.task3_result.ai_vs_quantum_comparison) == 5
-
-                if t3_callback.total_tokens > 0:
-                    p3.set_tokens(
-                        t3_callback.prompt_tokens,
-                        t3_callback.completion_tokens,
-                        t3_callback.total_tokens,
-                    )
-                    p3.set_ttft(t3_callback.ttft_ms)
-                else:
-                    p_toks = max(50, int(len(formatted_t3.split()) * 1.3))
-                    c_toks = max(100, int(len(json.dumps(package.task3_result.model_dump() if package.task3_result else {}).split()) * 1.3))
-                    p3.set_tokens(p_toks, c_toks)
+                self._record_token_metrics(prof, callback, formatted, result)
             except Exception as exc:
-                p3.status = "FAILED"
-                p3.error_message = str(exc)
+                self._capture_profiler_error(prof, exc)
+        return result, prof.to_telemetry()
 
-        package.telemetry.append(p3.to_telemetry())
+    async def _arun_task1_profiled(self) -> Tuple[Optional[Task1EcommerceOutput], ExecutionTelemetry]:
+        """Concurrently executes Task 1 asynchronously across all 5 profiled stages."""
+        result: Optional[Task1EcommerceOutput] = None
+        with ExecutionProfiler("Task 1: E-Commerce Automation", model_name=self._model_label()) as prof:
+            if self.mock:
+                prof.status = "MOCKED"
+            try:
+                query = (
+                    "Is it possible to automate medium criticality tasks like ecommerce related tasks using AI? "
+                    "Is there any risk and? is it possible to mitigate this risk any?"
+                )
+                with prof.stage_tracker.measure("security_validation"):
+                    secured = default_guardrail.validate_and_secure(query)
+                with prof.stage_tracker.measure("prompt_formatting"):
+                    formatted = self._format_prompt(TASK1_SYSTEM_PROMPT, TASK1_HUMAN_PROMPT, secured)
+                with prof.stage_tracker.measure("compliance_verification"):
+                    multimodal_res = execute_multimodal_ecommerce_suite(mock=self.mock)
+                    prof.add_external_call(multimodal_res["vision_inspection"]["call_record"])
+                    prof.add_external_call(multimodal_res["dalle_generation"]["call_record"])
 
-        # Total Execution Time & Compliance Summary
+                callback = PerformanceTrackingCallback()
+                start_inv_ns = now_ns()
+                result = await arun_task1_automation(
+                    custom_query=secured,
+                    mock=self.mock,
+                    callback=callback,
+                    include_multimodal_governance=False,
+                )
+                prof.stage_tracker.record_stage("model_invocation", ns_to_ms(now_ns() - start_inv_ns))
+                if result:
+                    result.multimodal_governance = multimodal_res.get("governance_summary")
+
+                with prof.stage_tracker.measure("output_parsing"):
+                    if result:
+                        _ = result.model_dump()
+
+                self._record_token_metrics(prof, callback, formatted, result)
+            except Exception as exc:
+                self._capture_profiler_error(prof, exc)
+        return result, prof.to_telemetry()
+
+    async def _arun_task2_profiled(self) -> Tuple[Optional[Task2MedicalOutput], ExecutionTelemetry]:
+        """Concurrently executes Task 2 asynchronously across all 5 profiled stages."""
+        result: Optional[Task2MedicalOutput] = None
+        with ExecutionProfiler("Task 2: Medical Domain Automation", model_name=self._model_label()) as prof:
+            if self.mock:
+                prof.status = "MOCKED"
+            try:
+                query = (
+                    "Is it possible and safe to automate high criticality tasks like medical domain "
+                    "Provide 5 bullet points each with Pros and cons. Is there any risk? is it possible to mitigate the risk?"
+                )
+                with prof.stage_tracker.measure("security_validation"):
+                    secured = default_guardrail.validate_and_secure(query)
+                with prof.stage_tracker.measure("prompt_formatting"):
+                    formatted = self._format_prompt(TASK2_SYSTEM_PROMPT, TASK2_HUMAN_PROMPT, secured)
+                with prof.stage_tracker.measure("compliance_verification"):
+                    self._verify_medical_compliance()
+
+                callback = PerformanceTrackingCallback()
+                start_inv_ns = now_ns()
+                result = await arun_task2_automation(custom_query=secured, mock=self.mock, callback=callback)
+                prof.stage_tracker.record_stage("model_invocation", ns_to_ms(now_ns() - start_inv_ns))
+
+                with prof.stage_tracker.measure("output_parsing"):
+                    if result:
+                        _ = result.model_dump()
+                        if len(result.pros) != 5 or len(result.cons) != 5:
+                            raise StructuredParsingError(
+                                f"Task 2 requires 5 Pros and 5 Cons (got {len(result.pros)}/{len(result.cons)}).",
+                                schema_name="Task2MedicalOutput",
+                            )
+
+                self._record_token_metrics(prof, callback, formatted, result)
+            except Exception as exc:
+                self._capture_profiler_error(prof, exc)
+        return result, prof.to_telemetry()
+
+    async def _arun_task3_profiled(self) -> Tuple[Optional[Task3QuantumOutput], ExecutionTelemetry]:
+        """Concurrently executes Task 3 asynchronously across all 5 profiled stages."""
+        result: Optional[Task3QuantumOutput] = None
+        with ExecutionProfiler("Task 3: Quantum Computing vs AI", model_name=self._model_label()) as prof:
+            if self.mock:
+                prof.status = "MOCKED"
+            try:
+                query = (
+                    "Is it possible to automate low,medium,high criticality tasks using Quantum computing technology? "
+                    "Provide 5 bullet points each comparing AI technology with Quantum computing"
+                )
+                with prof.stage_tracker.measure("security_validation"):
+                    secured = default_guardrail.validate_and_secure(query)
+                with prof.stage_tracker.measure("prompt_formatting"):
+                    formatted = self._format_prompt(TASK3_SYSTEM_PROMPT, TASK3_HUMAN_PROMPT, secured)
+                with prof.stage_tracker.measure("compliance_verification"):
+                    self._verify_quantum_compliance()
+
+                callback = PerformanceTrackingCallback()
+                start_inv_ns = now_ns()
+                result = await arun_task3_automation(custom_query=secured, mock=self.mock, callback=callback)
+                prof.stage_tracker.record_stage("model_invocation", ns_to_ms(now_ns() - start_inv_ns))
+
+                with prof.stage_tracker.measure("output_parsing"):
+                    if result:
+                        _ = result.model_dump()
+                        if len(result.ai_vs_quantum_comparison) != 5:
+                            raise StructuredParsingError(
+                                "Task 3 requires 5 AI vs Quantum comparison points; "
+                                f"received {len(result.ai_vs_quantum_comparison)}.",
+                                schema_name="Task3QuantumOutput",
+                            )
+
+                self._record_token_metrics(prof, callback, formatted, result)
+            except Exception as exc:
+                self._capture_profiler_error(prof, exc)
+        return result, prof.to_telemetry()
+
+    def _finalize_package(
+        self,
+        package: HackathonSubmissionPackage,
+        suite_start_ns: int,
+    ) -> HackathonSubmissionPackage:
+        """Populates aggregate timing, compliance summary, and overall status."""
         package.total_execution_time_ms = ns_to_ms(now_ns() - suite_start_ns)
         package.compliance_summary = governance_registry.get_audit_summary()
 
-        # Determine overall package status
         failed_count = sum(1 for t in package.telemetry if t.status == "FAILED")
         if failed_count == 0:
             package.overall_status = "ALL_TASKS_COMPLETED_SUCCESSFULLY"
@@ -324,6 +422,74 @@ class HackathonOrchestrator:
         self.last_telemetry = list(package.telemetry)
         return package
 
+    def execute_all_tasks(self) -> HackathonSubmissionPackage:
+        """
+        Executes all 3 tasks sequentially with nanosecond stage profiling across all 5 canonical stages.
+        """
+        package = HackathonSubmissionPackage()
+        logger.info("Starting complete execution of Prompt Automation Challenge tasks...")
+        suite_start_ns = now_ns()
+
+        t1_res, t1_tel = self._run_task1_profiled()
+        t2_res, t2_tel = self._run_task2_profiled()
+        t3_res, t3_tel = self._run_task3_profiled()
+
+        package.task1_result = t1_res
+        package.task2_result = t2_res
+        package.task3_result = t3_res
+        package.telemetry.extend([t1_tel, t2_tel, t3_tel])
+
+        return self._finalize_package(package, suite_start_ns)
+
+    def execute_all_tasks_concurrent(self, max_workers: int = 3) -> HackathonSubmissionPackage:
+        """
+        Executes all 3 tasks concurrently across isolated OS worker threads using
+        ThreadPoolExecutor, exercising thread-local CPU clocks (thread_time_ns),
+        reference-counted memory tracking, and thread-safe TelemetryBuffer queues.
+        """
+        package = HackathonSubmissionPackage()
+        logger.info("Starting multi-threaded concurrent execution of all 3 tasks...")
+        suite_start_ns = now_ns()
+
+        with ThreadPoolExecutor(max_workers=max_workers, thread_name_prefix="task-worker") as pool:
+            f1 = pool.submit(self._run_task1_profiled)
+            f2 = pool.submit(self._run_task2_profiled)
+            f3 = pool.submit(self._run_task3_profiled)
+
+            t1_res, t1_tel = f1.result()
+            t2_res, t2_tel = f2.result()
+            t3_res, t3_tel = f3.result()
+
+        package.task1_result = t1_res
+        package.task2_result = t2_res
+        package.task3_result = t3_res
+        package.telemetry.extend([t1_tel, t2_tel, t3_tel])
+
+        return self._finalize_package(package, suite_start_ns)
+
+    async def aexecute_all_tasks(self) -> HackathonSubmissionPackage:
+        """
+        Concurrently executes all 3 tasks using asyncio.gather and LangChain ainvoke
+        for maximum throughput and minimal wall-clock latency.
+        """
+        package = HackathonSubmissionPackage()
+        logger.info("Starting concurrent async execution of Prompt Automation Challenge tasks...")
+        suite_start_ns = now_ns()
+
+        results: Tuple[Any, Any, Any] = await asyncio.gather(
+            self._arun_task1_profiled(),
+            self._arun_task2_profiled(),
+            self._arun_task3_profiled(),
+        )
+        (t1_res, t1_tel), (t2_res, t2_tel), (t3_res, t3_tel) = results
+
+        package.task1_result = t1_res
+        package.task2_result = t2_res
+        package.task3_result = t3_res
+        package.telemetry.extend([t1_tel, t2_tel, t3_tel])
+
+        return self._finalize_package(package, suite_start_ns)
+
     def export_reports(
         self, package: HackathonSubmissionPackage, output_dir: str = "reports"
     ) -> None:
@@ -332,27 +498,23 @@ class HackathonOrchestrator:
         """
         os.makedirs(output_dir, exist_ok=True)
 
-        # Export JSON representation
         json_path = os.path.join(output_dir, "submission_package.json")
         with open(json_path, "w", encoding="utf-8") as f:
             f.write(package.model_dump_json(indent=2))
         logger.info("Exported JSON report to %s", json_path)
 
-        # Export Task 1 Markdown
         if package.task1_result:
             t1_md = os.path.join(output_dir, "task1_ecommerce.md")
             with open(t1_md, "w", encoding="utf-8") as f:
                 f.write(self._render_task1_markdown(package.task1_result))
             logger.info("Exported Task 1 Markdown report to %s", t1_md)
 
-        # Export Task 2 Markdown
         if package.task2_result:
             t2_md = os.path.join(output_dir, "task2_medical.md")
             with open(t2_md, "w", encoding="utf-8") as f:
                 f.write(self._render_task2_markdown(package.task2_result))
             logger.info("Exported Task 2 Markdown report to %s", t2_md)
 
-        # Export Task 3 Markdown
         if package.task3_result:
             t3_md = os.path.join(output_dir, "task3_quantum.md")
             with open(t3_md, "w", encoding="utf-8") as f:

@@ -63,7 +63,8 @@ class AppSettings(BaseSettings):
             raise ConfigurationError(
                 "GOOGLE_API_KEY is missing or unconfigured. "
                 "Please configure your API key in '.env' or export GOOGLE_API_KEY. "
-                "Get a free key at: https://aistudio.google.com/"
+                "Get a free key at: https://aistudio.google.com/",
+                config_key="GOOGLE_API_KEY",
             )
         return key
 
