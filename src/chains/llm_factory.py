@@ -97,7 +97,7 @@ def _is_retryable_exception(exc: BaseException) -> bool:
     """
     Determines whether an exception represents a transient failure safe to retry.
     Never retries permanent errors (ConfigurationError, SecurityViolationError,
-    ComplianceViolationError, StructuredParsingError).
+    PolicyViolationError, StructuredParsingError).
     """
     if isinstance(exc, (RateLimitExceededError, ModelTimeoutError)):
         return True
@@ -137,7 +137,6 @@ def _classify_inference_exception(
     if "429" in safe_msg or "resource_exhausted" in lower_msg or "quota" in lower_msg:
         return RateLimitExceededError(
             f"Gemini API rate limit exceeded: {safe_msg}",
-            service="Google Gemini",
             cause=exc,
         )
 

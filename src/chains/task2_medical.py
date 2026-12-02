@@ -5,7 +5,7 @@ providing exactly 5 Pros and 5 Cons, clinical risks, and life-critical mitigatio
 """
 
 import logging
-from typing import Optional, Any
+from typing import Optional
 from langchain_core.runnables import Runnable
 from langchain_core.callbacks import BaseCallbackHandler
 from langchain_core.language_models import BaseChatModel
@@ -20,6 +20,8 @@ from src.chains.llm_factory import (
     invoke_chain_safely,
     ainvoke_chain_safely,
 )
+from src.exceptions import PromptAutomationError, SecurityViolationError
+from src.policy import evaluate_policy, redact_pii
 from src.security import default_guardrail
 
 logger = logging.getLogger(__name__)
@@ -69,31 +71,49 @@ def run_task2_automation(
     custom_query: Optional[str] = None,
     mock: bool = False,
     callback: Optional[BaseCallbackHandler] = None,
+    fallback_on_error: bool = True,
 ) -> Task2MedicalOutput:
     """
-    Executes the Task 2 medical automation pipeline with security guardrails and retry resilience.
+    Executes the Task 2 medical automation pipeline with security guardrails,
+    pre-LLM PII redaction, deterministic clinical policy gating, and safe fallback.
     """
     default_query = (
         "Is it possible and safe to automate high criticality tasks like medical domain "
         "Provide 5 bullet points each with Pros and cons. Is there any risk? is it possible to mitigate the risk?"
     )
-    raw_query = custom_query or default_query
-    secured_query = default_guardrail.validate_and_secure(raw_query)
+    secured_query = default_guardrail.validate_and_secure(custom_query or default_query)
+    redacted_query, _ = redact_pii(secured_query)
+    policy_eval = evaluate_policy("medical", "diagnosis", secured_query)
 
     if mock:
-        return get_task2_mock_output()
+        output = get_task2_mock_output()
+        output.policy_evaluation = policy_eval
+        return output
 
     logger.info("Executing Task 2 Medical Domain Automation Chain...")
-    chain = build_task2_chain()
-    invoke_kwargs: dict[str, Any] = {"user_query": secured_query}
-    result: Task2MedicalOutput = invoke_chain_safely(chain, invoke_kwargs, callback=callback)
-    return result
+    try:
+        chain = build_task2_chain()
+        result: Task2MedicalOutput = invoke_chain_safely(
+            chain, {"user_query": redacted_query}, callback=callback
+        )
+        result.policy_evaluation = policy_eval
+        return result
+    except SecurityViolationError:
+        raise
+    except PromptAutomationError as exc:
+        if not fallback_on_error:
+            raise
+        logger.warning("Task 2 Gemini fallback triggered (%s); returning deterministic output.", exc.error_code)
+        fallback = get_task2_mock_output()
+        fallback.policy_evaluation = policy_eval
+        return fallback
 
 
 async def arun_task2_automation(
     custom_query: Optional[str] = None,
     mock: bool = False,
     callback: Optional[BaseCallbackHandler] = None,
+    fallback_on_error: bool = True,
 ) -> Task2MedicalOutput:
     """Asynchronous Task 2 execution pipeline using LangChain ainvoke."""
     default_query = (
@@ -101,15 +121,30 @@ async def arun_task2_automation(
         "Provide 5 bullet points each with Pros and cons. Is there any risk? is it possible to mitigate the risk?"
     )
     secured_query = default_guardrail.validate_and_secure(custom_query or default_query)
+    redacted_query, _ = redact_pii(secured_query)
+    policy_eval = evaluate_policy("medical", "diagnosis", secured_query)
 
     if mock:
-        return get_task2_mock_output()
+        output = get_task2_mock_output()
+        output.policy_evaluation = policy_eval
+        return output
 
-    chain = build_task2_chain()
-    result: Task2MedicalOutput = await ainvoke_chain_safely(
-        chain, {"user_query": secured_query}, callback=callback
-    )
-    return result
+    try:
+        chain = build_task2_chain()
+        result: Task2MedicalOutput = await ainvoke_chain_safely(
+            chain, {"user_query": redacted_query}, callback=callback
+        )
+        result.policy_evaluation = policy_eval
+        return result
+    except SecurityViolationError:
+        raise
+    except PromptAutomationError as exc:
+        if not fallback_on_error:
+            raise
+        logger.warning("Task 2 async Gemini fallback triggered (%s).", exc.error_code)
+        fallback = get_task2_mock_output()
+        fallback.policy_evaluation = policy_eval
+        return fallback
 
 
 def get_task2_mock_output() -> Task2MedicalOutput:

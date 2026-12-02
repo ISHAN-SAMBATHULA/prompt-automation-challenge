@@ -11,25 +11,19 @@ from src.exceptions import (
     PromptAutomationError,
     ConfigurationError,
     SecurityViolationError,
+    PolicyViolationError,
     ModelInferenceError,
     ModelTimeoutError,
     RateLimitExceededError,
-    ComplianceViolationError,
-    AupViolationError,
     StructuredParsingError,
     TaskExecutionError,
-    TelemetryError,
 )
 from src.chains.llm_factory import execute_with_retry, _classify_inference_exception
 
 
 def test_exception_formatting_and_to_dict() -> None:
     """Verifies clear diagnostic string formatting, error codes, and remediation."""
-    err = RateLimitExceededError(
-        "Quota exhausted",
-        service="Google Cloud Vision API",
-        retry_after_seconds=12.5,
-    )
+    err = RateLimitExceededError("Quota exhausted", retry_after_seconds=12.5)
     formatted = str(err)
     assert "[ERR_RATE_LIMIT]" in formatted
     assert "Quota exhausted" in formatted
@@ -39,23 +33,20 @@ def test_exception_formatting_and_to_dict() -> None:
     serialized = err.to_dict()
     assert serialized["error_code"] == "ERR_RATE_LIMIT"
     assert serialized["error_type"] == "RateLimitExceededError"
-    assert serialized["details"]["service"] == "Google Cloud Vision API"
     assert serialized["details"]["retry_after_seconds"] == 12.5
 
 
 def test_subclass_error_codes_distinct() -> None:
-    """Verifies every exception class carries an explicit, distinct error code."""
+    """Verifies every exception class carries a distinct error code and remediation."""
     cases = [
         (ConfigurationError("bad key", config_key="GOOGLE_API_KEY"), "ERR_CONFIGURATION"),
         (SecurityViolationError("injection", matched_pattern="dan mode"), "ERR_SECURITY_VIOLATION"),
-        (ModelInferenceError("bad resp", model_name="gemini-1.5-flash"), "ERR_MODEL_INFERENCE"),
+        (PolicyViolationError("blocked", policy_code="MED_BLOCK"), "ERR_POLICY_VIOLATION"),
+        (ModelInferenceError("bad resp", model_name="gemini-2.5-flash"), "ERR_MODEL_INFERENCE"),
         (ModelTimeoutError("timed out", timeout_seconds=30.0), "ERR_MODEL_TIMEOUT"),
         (RateLimitExceededError("429", retry_after_seconds=5.0), "ERR_RATE_LIMIT"),
-        (ComplianceViolationError("tos", service="DALL-E", policy_code="P1"), "ERR_COMPLIANCE_VIOLATION"),
-        (AupViolationError("biometric", service="Vision"), "ERR_AUP_VIOLATION"),
         (StructuredParsingError("invalid json", schema_name="Task1EcommerceOutput"), "ERR_STRUCTURED_PARSING"),
         (TaskExecutionError("failed", task_name="Task-1", stage="model_invocation"), "ERR_TASK_EXECUTION"),
-        (TelemetryError("bad event", component="TelemetryBuffer"), "ERR_TELEMETRY"),
     ]
     codes = set()
     for exc, expected_code in cases:

@@ -48,83 +48,39 @@ def print_banner() -> None:
 
 
 def display_telemetry_table(package: HackathonSubmissionPackage) -> None:
-    """Renders execution telemetry table and compliance governance to the console."""
+    """Renders execution telemetry and deterministic policy summary to the console."""
     if not HAS_RICH or not console:
         print("\n--- Execution Telemetry ---")
         for t in package.telemetry:
-            print(
-                f"- {t.task_name}: {t.status} ({t.execution_time_seconds:.3f}s / {t.execution_time_ms:.1f}ms) "
-                f"[Peak Mem: {t.memory_peak_mb}MB]"
-            )
-        if package.compliance_summary:
-            print(f"- TOS Compliance: {package.compliance_summary.get('overall_aup_compliance')}")
+            print(f"- {t.task_name}: {t.status} ({t.execution_time_seconds:.3f}s / {t.execution_time_ms:.1f}ms)")
+        if package.policy_summary:
+            print(f"- Policy Decisions: {package.policy_summary.get('decisions')}")
         return
 
-    table = Table(
-        title="High-Performance Execution Telemetry & Benchmark",
-        border_style="green",
-    )
+    table = Table(title="High-Performance Execution Telemetry & Benchmark", border_style="green")
     table.add_column("Task Name", style="bold white")
     table.add_column("Status", justify="center")
     table.add_column("Latency (ms)", justify="right")
-    table.add_column("CPU (ms)", justify="right")
-    table.add_column("Peak Mem (MB)", justify="right")
     table.add_column("Throughput", justify="right")
     table.add_column("Model", justify="center")
 
     for t in package.telemetry:
-        status_color = (
-            "[green]SUCCESS[/green]"
-            if t.status in ("SUCCESS", "MOCKED")
-            else "[red]FAILED[/red]"
-        )
+        status_color = "[green]SUCCESS[/green]" if t.status in ("SUCCESS", "MOCKED", "FALLBACK") else "[red]FAILED[/red]"
         throughput_str = f"{t.tokens_per_second:.1f} t/s" if t.tokens_per_second else "N/A"
-        table.add_row(
-            t.task_name,
-            status_color,
-            f"{t.execution_time_ms:.2f}",
-            f"{t.cpu_time_ms:.1f}" if t.cpu_time_ms is not None else "N/A",
-            f"{t.memory_peak_mb:.2f}" if t.memory_peak_mb is not None else "N/A",
-            throughput_str,
-            t.model_name,
-        )
+        table.add_row(t.task_name, status_color, f"{t.execution_time_ms:.2f}", throughput_str, t.model_name)
 
     console.print(table)
 
-    if package.compliance_summary:
-        summary = package.compliance_summary
-        comp_table = Table(
-            title="External Services Terms of Service (TOS) Compliance Governance",
-            border_style="cyan",
-        )
-        comp_table.add_column("Dimension", style="bold white")
-        comp_table.add_column("Audit Metric", style="cyan")
-
-        comp_table.add_row(
-            "Overall AUP / TOS Verdict",
-            f"[bold green]{summary.get('overall_aup_compliance')}[/bold green]",
-        )
-        comp_table.add_row(
-            "Google Cloud Vision API Calls",
-            str(summary.get("google_vision_calls", 0)),
-        )
-        comp_table.add_row(
-            "OpenAI DALL-E Generation Calls",
-            str(summary.get("dalle_generation_calls", 0)),
-        )
-        comp_table.add_row(
-            "PII & PHI Redactions Enforced",
-            f"[yellow]{summary.get('pii_redactions_enforced', 0)} items sanitized[/yellow]",
-        )
-        comp_table.add_row(
-            "Biometric Surveillance Ban",
-            "[green]Enforced (AUP Compliant)[/green]",
-        )
-        comp_table.add_row(
-            "AI Provenance & C2PA Watermark",
-            "[green]Verified & Attributed[/green]",
-        )
-        console.print(comp_table)
+    if package.policy_summary:
+        summary = package.policy_summary
+        pol_table = Table(title="Deterministic Policy & PII Protection Summary", border_style="cyan")
+        pol_table.add_column("Metric", style="bold white")
+        pol_table.add_column("Value", style="cyan")
+        pol_table.add_row("Tasks Evaluated", str(summary.get("tasks_evaluated", 0)))
+        pol_table.add_row("PII Items Redacted Pre-LLM", str(summary.get("pii_redactions_enforced", 0)))
+        pol_table.add_row("Policy Decisions", str(summary.get("decisions", {})))
+        pol_table.add_row("LLM Override Allowed", "[green]False (Hard Policy Enforced)[/green]")
+        console.print(pol_table)
 
 
 def main() -> int:

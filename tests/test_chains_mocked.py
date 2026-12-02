@@ -65,16 +65,20 @@ def test_individual_task_executions() -> None:
     t1 = orchestrator.execute_task1()
     assert t1.task_id == "Task-1"
     assert t1.is_automation_possible is True
-    assert t1.multimodal_governance is not None
+    assert t1.policy_evaluation is not None
+    assert t1.policy_evaluation.decision == "REVIEW"
 
     t2 = orchestrator.execute_task2()
     assert t2.task_id == "Task-2"
     assert len(t2.pros) == 5
     assert len(t2.cons) == 5
+    assert t2.policy_evaluation is not None
+    assert t2.policy_evaluation.decision == "BLOCK"
 
     t3 = orchestrator.execute_task3()
     assert t3.task_id == "Task-3"
     assert len(t3.ai_vs_quantum_comparison) == 5
+    assert t3.policy_evaluation is not None
 
 
 def test_root_entrypoint_scripts() -> None:
@@ -99,16 +103,28 @@ def test_orchestrator_concurrent_execution() -> None:
     assert package.task3_result is not None
     assert len(package.telemetry) == 3
 
-    thread_ids = set()
     for item in package.telemetry:
         assert item.status == "MOCKED"
-        assert item.thread_id is not None
-        assert item.thread_cpu_time_ms is not None
         assert "security_validation" in item.stage_latencies_ms
+        assert "policy_evaluation" in item.stage_latencies_ms
         assert "model_invocation" in item.stage_latencies_ms
         assert "output_parsing" in item.stage_latencies_ms
-        thread_ids.add(item.thread_id)
-    assert len(thread_ids) >= 1
+
+
+def test_task_graceful_fallback_when_provider_fails(monkeypatch: object) -> None:
+    """Verifies live provider errors fall back safely without crashing the app."""
+    import pytest
+    from src.chains.task1_ecommerce import run_task1_automation
+    from src.exceptions import RateLimitExceededError
+
+    assert isinstance(monkeypatch, pytest.MonkeyPatch)
+    monkeypatch.setattr(
+        "src.chains.task1_ecommerce.build_task1_chain",
+        lambda: (_ for _ in ()).throw(RateLimitExceededError("429 quota")),
+    )
+    res = run_task1_automation(mock=False, fallback_on_error=True)
+    assert res.task_id == "Task-1"
+    assert res.policy_evaluation is not None
 
 
 def test_create_gemini_chat_model_uses_secret_str(monkeypatch: object) -> None:

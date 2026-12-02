@@ -24,7 +24,6 @@ Yes, automating medium-criticality tasks in e-commerce using modern AI (LLMs, re
 - **Automation Mechanism**: Graph neural networks and LLM reasoning correlate checkout metadata, IP geolocation, and device fingerprints to flag suspicious transaction patterns.
 - **Operational Benefit**: Prevents chargebacks while minimizing false-positive payment declines.
 
-
 ---
 
 ## 3. Identified Systemic Risks & Failure Modes
@@ -42,7 +41,6 @@ Yes, automating medium-criticality tasks in e-commerce using modern AI (LLMs, re
 
 ### 5. External Vision & Generative API Terms of Service (TOS) Violations (Severity: `High`, Likelihood: `Medium`)
 - **Impact**: Submitting customer return photos containing unscrubbed PII (credit cards, shipping addresses, PHI) violates privacy laws and Google Cloud Vision AUP. Unchecked DALL-E prompts risk violating OpenAI content policies and missing mandatory AI attribution disclaimers.
-
 
 ---
 
@@ -73,16 +71,7 @@ Yes, automating medium-criticality tasks in e-commerce using modern AI (LLMs, re
 - **Technical Implementation**: Pre-flight compliance engine enforces Google Cloud AUP biometric ban, strips GPS/EXIF metadata, and redacts PII/PHI prior to Vision API transmission. DALL-E integrations enforce OpenAI Content Policies and automatically inject C2PA provenance and mandatory AI attribution notices.
 - **Governance Owner**: Data Privacy Officer (DPO) and External Vendor Compliance Team
 
-
 ---
 
-## 5. External Services Governance & Terms of Service (TOS) Compliance
-| External Service | Use Case in Task 1 | TOS / AUP Policy Enforced | Technical Mitigation Implemented |
-| :--- | :--- | :--- | :--- |
-| **Google Cloud Vision API** | Multimodal return inspection & OCR receipt verification | Google Cloud AUP (Biometric Surveillance Ban) & Privacy Terms | Pre-flight PII/PHI scrubbing (credit cards, SSN, phone, email), EXIF stripping (GPS, camera serials), QPS rate limiting |
-| **OpenAI DALL-E** | Automated catalog visual enrichment & advertising variants | OpenAI Usage Policies & Synthetic Media Attribution Policy | Automated Content Policy guardrails (no violence, hate, adult content, celebrity deepfakes), C2PA watermark provenance, mandatory AI disclosure |
-
----
-
-## 6. Executive Summary
+## 5. Executive Summary
 Automating medium-criticality e-commerce tasks using AI is highly feasible and economically advantageous. However, deploying autonomous agents without safeguards introduces critical vulnerabilities such as pricing flash crashes, prompt injection fraud, regulatory hallucinations, and external service TOS violations. These risks are fully mitigable by implementing a defense-in-depth architecture combining deterministic numerical bounds, dual-model input guardrails, tiered Human-in-the-Loop escalation, external service TOS governance (PII scrubbing, AUP enforcement, and AI attribution watermarking), and continuous high-performance telemetry.

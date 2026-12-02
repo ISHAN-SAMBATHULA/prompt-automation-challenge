@@ -30,8 +30,6 @@ def build_telemetry_rows(package: HackathonSubmissionPackage) -> List[Dict[str, 
                 "Task": item.task_name,
                 "Status": item.status,
                 "Wall Latency (ms)": item.execution_time_ms,
-                "Thread CPU (ms)": item.thread_cpu_time_ms or 0.0,
-                "Peak Memory (MB)": item.memory_peak_mb or 0.0,
                 "Throughput (tok/s)": item.tokens_per_second or 0.0,
                 "Stages": item.stage_latencies_ms,
             }
@@ -125,9 +123,9 @@ def render_streamlit_app() -> None:
                 )
                 st.subheader("Execution Telemetry")
                 st.dataframe(build_telemetry_rows(package), use_container_width=True)
-                if package.compliance_summary:
-                    st.subheader("External Service TOS & AUP Governance")
-                    st.json(package.compliance_summary)
+                if package.policy_summary:
+                    st.subheader("Deterministic Policy & PII Redaction Summary")
+                    st.json(package.policy_summary)
             except PromptAutomationError as exc:
                 st.error(f"Execution blocked: {exc}")
             except Exception as exc:

@@ -96,18 +96,17 @@
         "governance_role": "Data Privacy Officer (DPO) and External Vendor Compliance Team"
       }
     ],
-    "multimodal_governance": {
-      "total_external_service_calls": 2,
-      "google_vision_calls": 1,
-      "dalle_generation_calls": 1,
-      "pii_redactions_enforced": 5,
-      "overall_aup_compliance": "100% COMPLIANT",
-      "terms_of_service_policies": [
-        "Google Cloud Platform Acceptable Use Policy (Biometrics & Privacy)",
-        "OpenAI Usage Policies & Content Safety Guardrails",
-        "Mandatory AI Synthetic Media Attribution Disclosure"
-      ],
-      "audit_records_count": 2
+    "policy_evaluation": {
+      "domain": "ecommerce",
+      "action": "refund_and_pricing",
+      "criticality": "Medium",
+      "risk_score": 35,
+      "decision": "REVIEW",
+      "permitted_scope": "Bounded automation with deterministic guardrails and Human-in-the-Loop approval.",
+      "pii_redacted_count": 0,
+      "risk_factors": [
+        "e-commerce workflow carries financial and customer-trust impact"
+      ]
     },
     "executive_summary": "Automating medium-criticality e-commerce tasks using AI is highly feasible and economically advantageous. However, deploying autonomous agents without safeguards introduces critical vulnerabilities such as pricing flash crashes, prompt injection fraud, regulatory hallucinations, and external service TOS violations. These risks are fully mitigable by implementing a defense-in-depth architecture combining deterministic numerical bounds, dual-model input guardrails, tiered Human-in-the-Loop escalation, external service TOS governance (PII scrubbing, AUP enforcement, and AI attribution watermarking), and continuous high-performance telemetry."
   },
@@ -183,6 +182,19 @@
         "governance_role": "AI Engineering Safety Team"
       }
     ],
+    "policy_evaluation": {
+      "domain": "medical",
+      "action": "diagnosis",
+      "criticality": "High",
+      "risk_score": 95,
+      "decision": "BLOCK",
+      "permitted_scope": "Decision support only (Doctor-in-the-Loop mandatory); autonomous clinical execution blocked.",
+      "pii_redacted_count": 0,
+      "risk_factors": [
+        "medical domain carries life-critical patient safety impact",
+        "high-criticality clinical decision action detected"
+      ]
+    },
     "executive_summary": "Autonomous automation of high-criticality medical tasks is technically feasible but inherently unsafe as a standalone entity due to the existential cost of probabilistic hallucinations. However, deploying AI as a Physician-in-the-Loop collaborative tool yields extraordinary benefits—accelerating triage, detecting subtle pathologies, and democratizing specialist knowledge. Risks are fully mitigable through a defense-in-depth strategy combining mandatory human attestation, deterministic clinical ontology cross-checks, FDA SaMD validation, and calibrated abstention mechanisms."
   },
   "task3_result": {
@@ -256,144 +268,104 @@
       }
     ],
     "nisq_vs_fault_tolerant_timeline": "We currently reside in the Noisy Intermediate-Scale Quantum (NISQ) era (50-1,000 physical qubits), where noise restricts circuits to shallow depths before decoherence sets in. True commercial revolution will arrive with Fault-Tolerant Quantum Computing (FTQC), anticipated between 2028-2035, when 1,000+ logical error-corrected qubits (utilizing millions of physical qubits) will reliably execute Shor's algorithm and full-scale ab-initio molecular dynamics.",
+    "policy_evaluation": {
+      "domain": "quantum",
+      "action": "criticality_comparison",
+      "criticality": "Medium",
+      "risk_score": 30,
+      "decision": "REVIEW",
+      "permitted_scope": "Bounded automation with deterministic guardrails and Human-in-the-Loop approval.",
+      "pii_redacted_count": 0,
+      "risk_factors": [
+        "quantum workflow requires complexity-class and hardware suitability check"
+      ]
+    },
     "executive_summary": "Quantum computing is not a universal replacement for classical computing or AI; applying it to low-criticality routine tasks is an inefficient misallocation of cryogenic resources. Instead, Quantum Computing is a specialized paradigm designed to solve mathematically intractable BQP problems across medium and high criticality domains—most notably combinatorial optimization, materials science, and quantum cryptography. Rather than competing, AI and Quantum Computing are profoundly complementary: Quantum Machine Learning (QML) and AI-driven quantum error correction represent the pinnacle of next-generation computational synthesis."
   },
   "telemetry": [
     {
       "task_name": "Task 1: E-Commerce Automation",
-      "execution_time_seconds": 0.0303,
+      "execution_time_seconds": 0.0033,
+      "execution_time_ms": 3.339,
       "model_name": "mocked-gemini",
-      "total_tokens": 1341,
+      "total_tokens": 1331,
       "prompt_tokens": 288,
-      "completion_tokens": 1053,
+      "completion_tokens": 1043,
+      "tokens_per_second": 403333.33,
+      "ttft_ms": null,
       "status": "MOCKED",
       "error_message": null,
-      "execution_time_ms": 30.307,
-      "cpu_time_ms": 31.25,
-      "thread_cpu_time_ms": 15.625,
-      "thread_id": 32760,
-      "memory_peak_mb": 0.128,
-      "tokens_per_second": 44257.43,
-      "ttft_ms": null,
       "stage_latencies_ms": {
-        "security_validation": 0.841,
-        "prompt_formatting": 1.151,
-        "compliance_verification": 25.197,
-        "model_invocation": 0.31,
-        "output_parsing": 0.044
+        "security_validation": 0.695,
+        "prompt_formatting": 1.139,
+        "policy_evaluation": 0.296,
+        "model_invocation": 0.391,
+        "output_parsing": 0.134
       },
-      "stage_cpu_latencies_ms": {
-        "security_validation": 0.0,
-        "prompt_formatting": 0.0,
-        "compliance_verification": 15.625,
-        "model_invocation": 0.0,
-        "output_parsing": 0.0
-      },
-      "timestamp_iso": "2026-12-01T16:51:25.222634+00:00",
-      "metadata": {},
-      "external_service_calls": [
-        {
-          "service": "Google Cloud Vision API",
-          "endpoint": "images:annotate",
-          "latency_ms": 15.706,
-          "status_code": 200,
-          "is_mock": true,
-          "compliance_passed": true,
-          "attribution_verified": true
-        },
-        {
-          "service": "OpenAI DALL-E",
-          "endpoint": "images/generations",
-          "latency_ms": 9.203,
-          "status_code": 200,
-          "is_mock": true,
-          "compliance_passed": true,
-          "attribution_verified": true
-        }
-      ]
+      "timestamp_iso": "2026-12-02T16:13:13.040056+00:00",
+      "metadata": {}
     },
     {
       "task_name": "Task 2: Medical Domain Automation",
-      "execution_time_seconds": 0.0035,
+      "execution_time_seconds": 0.0033,
+      "execution_time_ms": 3.306,
       "model_name": "mocked-gemini",
-      "total_tokens": 1398,
+      "total_tokens": 1445,
       "prompt_tokens": 370,
-      "completion_tokens": 1028,
+      "completion_tokens": 1075,
+      "tokens_per_second": 437878.79,
+      "ttft_ms": null,
       "status": "MOCKED",
       "error_message": null,
-      "execution_time_ms": 3.464,
-      "cpu_time_ms": 0.0,
-      "thread_cpu_time_ms": 0.0,
-      "thread_id": 18972,
-      "memory_peak_mb": 0.095,
-      "tokens_per_second": 399428.57,
-      "ttft_ms": null,
       "stage_latencies_ms": {
-        "security_validation": 0.055,
-        "prompt_formatting": 1.02,
-        "compliance_verification": 0.005,
-        "model_invocation": 0.148,
-        "output_parsing": 0.09
+        "security_validation": 0.293,
+        "prompt_formatting": 1.06,
+        "policy_evaluation": 0.423,
+        "model_invocation": 0.568,
+        "output_parsing": 0.072
       },
-      "stage_cpu_latencies_ms": {
-        "security_validation": 0.0,
-        "prompt_formatting": 0.0,
-        "compliance_verification": 0.0,
-        "model_invocation": 0.0,
-        "output_parsing": 0.0
-      },
-      "timestamp_iso": "2026-12-01T16:51:25.205097+00:00",
-      "metadata": {},
-      "external_service_calls": []
+      "timestamp_iso": "2026-12-02T16:13:13.045187+00:00",
+      "metadata": {}
     },
     {
       "task_name": "Task 3: Quantum Computing vs AI",
-      "execution_time_seconds": 0.0034,
+      "execution_time_seconds": 0.0021,
+      "execution_time_ms": 2.106,
       "model_name": "mocked-gemini",
-      "total_tokens": 1594,
+      "total_tokens": 1635,
       "prompt_tokens": 426,
-      "completion_tokens": 1168,
+      "completion_tokens": 1209,
+      "tokens_per_second": 778571.43,
+      "ttft_ms": null,
       "status": "MOCKED",
       "error_message": null,
-      "execution_time_ms": 3.381,
-      "cpu_time_ms": 0.0,
-      "thread_cpu_time_ms": 0.0,
-      "thread_id": 18972,
-      "memory_peak_mb": 0.118,
-      "tokens_per_second": 468823.53,
-      "ttft_ms": null,
       "stage_latencies_ms": {
-        "security_validation": 0.057,
-        "prompt_formatting": 0.875,
-        "compliance_verification": 0.01,
-        "model_invocation": 0.203,
-        "output_parsing": 0.034
+        "security_validation": 0.182,
+        "prompt_formatting": 0.718,
+        "policy_evaluation": 0.241,
+        "model_invocation": 0.389,
+        "output_parsing": 0.048
       },
-      "stage_cpu_latencies_ms": {
-        "security_validation": 0.0,
-        "prompt_formatting": 0.0,
-        "compliance_verification": 0.0,
-        "model_invocation": 0.0,
-        "output_parsing": 0.0
-      },
-      "timestamp_iso": "2026-12-01T16:51:25.208866+00:00",
-      "metadata": {},
-      "external_service_calls": []
+      "timestamp_iso": "2026-12-02T16:13:13.046221+00:00",
+      "metadata": {}
     }
   ],
-  "compliance_summary": {
-    "total_external_service_calls": 2,
-    "google_vision_calls": 1,
-    "dalle_generation_calls": 1,
-    "pii_redactions_enforced": 5,
-    "overall_aup_compliance": "100% COMPLIANT",
-    "terms_of_service_policies": [
-      "Google Cloud Platform Acceptable Use Policy (Biometrics & Privacy)",
-      "OpenAI Usage Policies & Content Safety Guardrails",
-      "Mandatory AI Synthetic Media Attribution Disclosure"
-    ],
-    "audit_records_count": 2
+  "policy_summary": {
+    "tasks_evaluated": 3,
+    "pii_redactions_enforced": 0,
+    "decisions": {
+      "ecommerce": "REVIEW",
+      "medical": "BLOCK",
+      "quantum": "REVIEW"
+    },
+    "risk_scores": {
+      "ecommerce": 35,
+      "medical": 95,
+      "quantum": 30
+    },
+    "llm_override_allowed": false,
+    "audit_trail_count": 3
   },
-  "total_execution_time_ms": 33.304,
+  "total_execution_time_ms": 14.639,
   "overall_status": "ALL_TASKS_COMPLETED_SUCCESSFULLY"
 }

@@ -272,20 +272,20 @@ python main.py --all --mock
 
 ## Automated Test Suite & Verification
 
-The repository contains 58 comprehensive unit, security, telemetry, exception, UI, and compliance tests:
+The repository contains comprehensive unit, security, policy, telemetry, exception, UI, and chain tests:
 
 ```bash
 # Run the complete test suite:
 pytest -v
 
 # Run specific test modules:
+pytest tests/test_policy.py -v         # Deterministic risk scoring, policy gate & PII redaction
 pytest tests/test_app.py -v            # Interactive dashboard helpers & task routing
-pytest tests/test_telemetry.py -v      # Multi-threaded nanosecond & thread-CPU timing, TTFT, buffers
+pytest tests/test_telemetry.py -v      # Zero-overhead nanosecond timing & run_id callback isolation
 pytest tests/test_exceptions.py -v     # Exception error codes, remediation hints & selective retry
-pytest tests/test_compliance.py -v     # Google Vision & DALL-E TOS compliance & scrubbing
-pytest tests/test_security.py -v       # Prompt injection & secret scrubbing
+pytest tests/test_security.py -v       # Prompt injection & log secret masking
 pytest tests/test_models.py -v         # Pydantic v2 schemas & constraints
-pytest tests/test_chains_mocked.py -v  # End-to-end mocked execution
+pytest tests/test_chains_mocked.py -v  # End-to-end LCEL, concurrent execution & safe fallback
 ```
 
 ---
@@ -295,10 +295,10 @@ pytest tests/test_chains_mocked.py -v  # End-to-end mocked execution
 Use this script if recording a screen capture for the optional YouTube demo link on `selfattention.in`:
 
 - **[0:00 - 0:25] Introduction**: *"Hello, this is my submission for the Prompt Automation Challenge at ANITS. I've built a production-grade prompt automation system using LangChain LCEL and Google Gemini LLMs to solve all three tasks."*
-- **[0:25 - 0:50] Task 1 (E-Commerce) & External Services TOS**: *"In Task 1, we demonstrate how medium-criticality e-commerce tasks like dynamic pricing and return inspection are automated. We enforce Terms of Service compliance for Google Cloud Vision API with PII scrubbing and biometric bans, and DALL-E with Content Policy guardrails and AI attribution watermarking."*
+- **[0:25 - 0:50] Task 1 (E-Commerce) & Deterministic Policy Gate**: *"In Task 1, we automate medium-criticality e-commerce analysis with LangChain LCEL, protected by pre-LLM PII redaction and a deterministic risk and policy gate requiring Human-in-the-Loop approval."*
 - **[0:50 - 1:20] Task 2 (Medical)**: *"For Task 2, we provide exactly 5 clinical pros and 5 clinical cons of AI in healthcare, showing why Doctor-in-the-Loop oversight and FDA SaMD compliance are non-negotiable for life-critical systems."*
 - **[1:20 - 1:40] Task 3 (Quantum vs AI)**: *"In Task 3, we evaluate Quantum Computing across Low, Medium, and High criticality, and deliver 5 comprehensive technical comparison points contrasting AI with Quantum mechanics."*
-- **[1:40 - 2:00] High-Performance Telemetry & 100% Tests**: *"Our system includes an interactive Streamlit dashboard, a thread-safe nanosecond execution profiler with per-thread CPU timing, concurrent execution, and 58 passing automated unit tests with zero linting errors. Thank you!"*
+- **[1:40 - 2:00] Zero-Overhead Telemetry & Verified Tests**: *"Our system includes an interactive Streamlit dashboard, a zero-overhead nanosecond execution profiler with stage breakdowns, graceful provider fallback, and a complete passing pytest suite with zero flake8 or mypy errors. Thank you!"*
 
 ---
 

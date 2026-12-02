@@ -5,7 +5,7 @@ systemic risks (pricing crashes, fraud, bias), and technical mitigation framewor
 """
 
 import logging
-from typing import Optional, Any
+from typing import Optional
 from langchain_core.runnables import Runnable
 from langchain_core.language_models import BaseChatModel
 from langchain_core.callbacks import BaseCallbackHandler
@@ -21,8 +21,9 @@ from src.chains.llm_factory import (
     invoke_chain_safely,
     ainvoke_chain_safely,
 )
+from src.exceptions import PromptAutomationError, SecurityViolationError
+from src.policy import evaluate_policy, redact_pii
 from src.security import default_guardrail
-from src.external_services import execute_multimodal_ecommerce_suite
 
 logger = logging.getLogger(__name__)
 
@@ -63,46 +64,49 @@ def run_task1_automation(
     custom_query: Optional[str] = None,
     mock: bool = False,
     callback: Optional[BaseCallbackHandler] = None,
-    include_multimodal_governance: bool = True,
+    fallback_on_error: bool = True,
 ) -> Task1EcommerceOutput:
     """
-    Executes the Task 1 automation pipeline with security guardrails and retry resilience.
-    Directly incorporates external service TOS compliance governance (Google Vision & DALL-E).
+    Executes the Task 1 automation pipeline with security guardrails, pre-LLM PII
+    redaction, deterministic policy evaluation, and safe fallback resilience.
     """
     default_query = (
         "Is it possible to automate medium criticality tasks like ecommerce related tasks using AI? "
         "Is there any risk and? is it possible to mitigate this risk any?"
     )
-    raw_query = custom_query or default_query
-    secured_query = default_guardrail.validate_and_secure(raw_query)
-
-    multimodal_summary = None
-    if include_multimodal_governance:
-        multimodal_res = execute_multimodal_ecommerce_suite(mock=mock)
-        multimodal_summary = multimodal_res.get("governance_summary")
+    secured_query = default_guardrail.validate_and_secure(custom_query or default_query)
+    redacted_query, _ = redact_pii(secured_query)
+    policy_eval = evaluate_policy("ecommerce", "refund_and_pricing", secured_query)
 
     if mock:
-        mock_output = get_task1_mock_output()
-        if multimodal_summary:
-            mock_output.multimodal_governance = multimodal_summary
-        return mock_output
+        output = get_task1_mock_output()
+        output.policy_evaluation = policy_eval
+        return output
 
     logger.info("Executing Task 1 E-Commerce Automation Chain...")
-    chain = build_task1_chain()
-    invoke_kwargs: dict[str, Any] = {"user_query": secured_query}
-    result: Task1EcommerceOutput = invoke_chain_safely(chain, invoke_kwargs, callback=callback)
-
-    if multimodal_summary:
-        result.multimodal_governance = multimodal_summary
-
-    return result
+    try:
+        chain = build_task1_chain()
+        result: Task1EcommerceOutput = invoke_chain_safely(
+            chain, {"user_query": redacted_query}, callback=callback
+        )
+        result.policy_evaluation = policy_eval
+        return result
+    except SecurityViolationError:
+        raise
+    except PromptAutomationError as exc:
+        if not fallback_on_error:
+            raise
+        logger.warning("Task 1 Gemini fallback triggered (%s); returning deterministic output.", exc.error_code)
+        fallback = get_task1_mock_output()
+        fallback.policy_evaluation = policy_eval
+        return fallback
 
 
 async def arun_task1_automation(
     custom_query: Optional[str] = None,
     mock: bool = False,
     callback: Optional[BaseCallbackHandler] = None,
-    include_multimodal_governance: bool = True,
+    fallback_on_error: bool = True,
 ) -> Task1EcommerceOutput:
     """Asynchronous Task 1 execution pipeline using LangChain ainvoke."""
     default_query = (
@@ -110,25 +114,30 @@ async def arun_task1_automation(
         "Is there any risk and? is it possible to mitigate this risk any?"
     )
     secured_query = default_guardrail.validate_and_secure(custom_query or default_query)
-
-    multimodal_summary = None
-    if include_multimodal_governance:
-        multimodal_res = execute_multimodal_ecommerce_suite(mock=mock)
-        multimodal_summary = multimodal_res.get("governance_summary")
+    redacted_query, _ = redact_pii(secured_query)
+    policy_eval = evaluate_policy("ecommerce", "refund_and_pricing", secured_query)
 
     if mock:
-        mock_output = get_task1_mock_output()
-        if multimodal_summary:
-            mock_output.multimodal_governance = multimodal_summary
-        return mock_output
+        output = get_task1_mock_output()
+        output.policy_evaluation = policy_eval
+        return output
 
-    chain = build_task1_chain()
-    result: Task1EcommerceOutput = await ainvoke_chain_safely(
-        chain, {"user_query": secured_query}, callback=callback
-    )
-    if multimodal_summary:
-        result.multimodal_governance = multimodal_summary
-    return result
+    try:
+        chain = build_task1_chain()
+        result: Task1EcommerceOutput = await ainvoke_chain_safely(
+            chain, {"user_query": redacted_query}, callback=callback
+        )
+        result.policy_evaluation = policy_eval
+        return result
+    except SecurityViolationError:
+        raise
+    except PromptAutomationError as exc:
+        if not fallback_on_error:
+            raise
+        logger.warning("Task 1 async Gemini fallback triggered (%s).", exc.error_code)
+        fallback = get_task1_mock_output()
+        fallback.policy_evaluation = policy_eval
+        return fallback
 
 
 def get_task1_mock_output() -> Task1EcommerceOutput:
