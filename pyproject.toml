@@ -1,37 +1,47 @@
 [build-system]
-requires = ["setuptools>=61.0", "wheel"]
+requires = ["setuptools>=69", "wheel"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "prompt-automation-challenge"
-version = "1.0.0"
-description = "Production-grade prompt automation system using LangChain LCEL and Gemini LLMs for ANITS Hackathon"
+name = "trustflow-prompt-automation"
+version = "2.0.0"
+description = "Risk-gated prompt automation challenge solution using Gemini and LangChain LCEL"
 readme = "README.md"
-requires-python = ">=3.10"
+requires-python = ">=3.11"
 license = { text = "MIT" }
-authors = [
-    { name = "ANITS Hackathon Team", email = "hackathon@anits.edu.in" }
-]
-classifiers = [
-    "Programming Language :: Python :: 3",
-    "Programming Language :: Python :: 3.10",
-    "Programming Language :: Python :: 3.11",
-    "Programming Language :: Python :: 3.12",
-    "Topic :: Scientific/Engineering :: Artificial Intelligence",
+authors = [{ name = "Ishan Sambathula" }]
+dependencies = [
+  "pydantic>=2.8,<3",
+  "pydantic-settings>=2.3,<3",
+  "python-dotenv>=1.0,<2",
+  "tenacity>=8.3,<10",
+  "langchain-core>=1.0,<2",
+  "langchain-google-genai>=4.0,<5",
 ]
 
-[tool.black]
-line-length = 88
-target-version = ['py310']
+[project.optional-dependencies]
+ui = ["streamlit>=1.40,<2"]
+dev = ["pytest>=8.2,<10", "ruff>=0.6,<1", "mypy>=1.10,<2", "bandit>=1.7,<2"]
 
-[tool.mypy]
-python_version = "3.10"
-warn_return_any = true
-warn_unused_configs = true
-disallow_untyped_defs = true
+[tool.setuptools.packages.find]
+include = ["trustflow*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-python_files = ["test_*.py"]
-asyncio_mode = "auto"
-asyncio_default_fixture_loop_scope = "function"
+addopts = "-ra"
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP"]
+ignore = ["E501"]
+
+[tool.mypy]
+python_version = "3.11"
+strict = true
+warn_unused_ignores = true
+
+[tool.bandit]
+exclude_dirs = ["tests"]
